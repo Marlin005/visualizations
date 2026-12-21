@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Статика и динамика: от октограммы к коловрату — 3D визуализация</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #0a0a14;
+    }
+    #info {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #ffffff;
+      background: rgba(0,0,0,0.7);
+      padding: 12px 20px;
+      border-radius: 8px;
+      pointer-events: none;
+      backdrop-filter: blur(5px);
+      border-left: 3px solid #ffaa00;
+      z-index: 10;
+    }
+    #info h1 {
+      margin: 0;
+      font-size: 1.8rem;
+      font-weight: 400;
+      letter-spacing: 1px;
+    }
+    #info p {
+      margin: 5px 0 0;
+      font-size: 0.9rem;
+      opacity: 0.8;
+    }
+    .controls {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 15px;
+      background: rgba(20, 20, 30, 0.85);
+      padding: 15px 25px;
+      border-radius: 50px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.2);
+      z-index: 10;
+      max-width: 95vw;
+    }
+    .controls button {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #ddd;
+      padding: 10px 18px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.3s ease;
+      white-space: nowrap;
+      letter-spacing: 0.5px;
+      backdrop-filter: blur(5px);
+    }
+    .controls button:hover {
+      background: rgba(255, 170, 0, 0.25);
+      border-color: #ffaa00;
+      color: #fff;
+      box-shadow: 0 0 15px rgba(255,170,0,0.3);
+    }
+    .controls button.active {
+      background: #ffaa00;
+      border-color: #ffaa00;
+      color: #0a0a14;
+      font-weight: bold;
+      box-shadow: 0 0 20px #ffaa00aa;
+    }
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #ddd;
+      font-size: 0.9rem;
+    }
+    input[type=range] {
+      width: 120px;
+      cursor: pointer;
+      background: #333;
+      height: 4px;
+      border-radius: 2px;
+      -webkit-appearance: none;
+      appearance: none;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffaa00;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 0 10px #ffaa00;
+    }
+    .value-display {
+      min-width: 50px;
+      text-align: center;
+      color: #ffaa00;
+      font-weight: bold;
+    }
+    @media (max-width: 750px) {
+      .controls {
+        gap: 8px;
+        padding: 12px 15px;
+        border-radius: 30px;
+      }
+      .controls button {
+        padding: 8px 12px;
+        font-size: 0.7rem;
+      }
+      .slider-container {
+        font-size: 0.7rem;
+      }
+      input[type=range] {
+        width: 80px;
+      }
+      #info h1 {
+        font-size: 1.3rem;
+      }
+    }
+    .legend {
+      position: absolute;
+      bottom: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,0.6);
+      font-size: 0.8rem;
+      background: rgba(0,0,0,0.6);
+      padding: 5px 15px;
+      border-radius: 20px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .status-text {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      color: #ffaa00;
+      background: rgba(0,0,0,0.7);
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      backdrop-filter: blur(5px);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">
+    <h1>🌀 От статики к динамике</h1>
+    <p>Октограмма → Коловрат: проекция эфирного вихря</p>
+  </div>
+  <div class="status-text" id="statusDisplay">Лучей: 8 | Закрутка: 0%</div>
+  <div class="legend">🖱 Вращайте мышью | 📜 Скролл для зума | Слайдер меняет закрутку</div>
+  <div class="controls" id="controls-container">
+    <button data-points="4">4 луча</button>
+    <button data-points="5">5 лучей</button>
+    <button data-points="6">6 лучей</button>
+    <button data-points="8" class="active">8 лучей</button>
+    <div class="slider-container">
+      <span>Статика</span>
+      <input type="range" id="twistSlider" min="0" max="1.5" step="0.01" value="0.0">
+      <span>Динамика</span>
+      <span class="value-display" id="twistValue">0.00</span>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.126.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.126.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // --- Сцена ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a14);
+    scene.fog = new THREE.Fog(0x0a0a14, 5, 15);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 30);
+    camera.position.set(5, 4.5, 7);
+    camera.lookAt(0, 1.5, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0px';
+    labelRenderer.domElement.style.left = '0px';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    document.body.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.8;
+    controls.zoomSpeed = 1.2;
+    controls.target.set(0, 1.6, 0);
+    controls.update();
+    controls.maxPolarAngle = Math.PI;
+    controls.minDistance = 3;
+    controls.maxDistance = 15;
+
+    // --- Освещение ---
+    const ambientLight = new THREE.AmbientLight(0x334466);
+    scene.add(ambientLight);
+    const dirLight1 = new THREE.DirectionalLight(0xffeedd, 1.2);
+    dirLight1.position.set(1, 3, 2);
+    dirLight1.castShadow = true;
+    dirLight1.receiveShadow = true;
+    dirLight1.shadow.mapSize.width = 1024;
+    dirLight1.shadow.mapSize.height = 1024;
+    dirLight1.shadow.camera.near = 0.5;
+    dirLight1.shadow.camera.far = 20;
+    dirLight1.shadow.camera.left = -5;
+    dirLight1.shadow.camera.right = 5;
+    dirLight1.shadow.camera.top = 5;
+    dirLight1.shadow.camera.bottom = -5;
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight(0xccddff, 0.8);
+    dirLight2.position.set(-2, 1, -3);
+    scene.add(dirLight2);
+    const pointLight = new THREE.PointLight(0x4466aa, 0.8, 8);
+    pointLight.position.set(0, 0.5, 0);
+    scene.add(pointLight);
+
+    const gridHelper = new THREE.GridHelper(5, 20, 0x335577, 0x224466);
+    gridHelper.position.y = -0.01;
+    scene.add(gridHelper);
+    const planeGeometry = new THREE.CircleGeometry(2.8, 32);
+    const planeMaterial = new THREE.MeshPhongMaterial({ color: 0x112233, side: THREE.DoubleSide, transparent: true, opacity: 0.2 });
+    const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = -0.02;
+    plane.receiveShadow = true;
+    scene.add(plane);
+
+    // --- Группа для вихря ---
+    const vortexGroup = new THREE.Group();
+    scene.add(vortexGroup);
+
+    let currentStarLines = [];
+    let currentSpirals = [];
+    let currentParticles = [];
+    let currentLabels = [];
+
+    // --- Вспомогательные функции ---
+    function createStarGeometry(pointsCount, twistAngle) {
+      const group = new THREE.Group();
+      const outerRadius = 1.4;
+      const innerRadius = 0.3;
+      const color = 0xffaa00;
+      const emissive = new THREE.Color(color).multiplyScalar(0.5);
+      
+      // Центральная сфера
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3, 16, 16),
+        new THREE.MeshStandardMaterial({ color, emissive, roughness: 0.3 })
+      );
+      sphere.position.y = 0;
+      sphere.castShadow = true;
+      sphere.receiveShadow = true;
+      group.add(sphere);
+
+      // Лучи
+      for (let i = 0; i < pointsCount; i++) {
+        const baseAngle = (i / pointsCount) * Math.PI * 2;
+        // Начальная точка луча (ближе к центру)
+        const startX = Math.cos(baseAngle) * innerRadius;
+        const startZ = Math.sin(baseAngle) * innerRadius;
+        // Конечная точка луча без закрутки
+        const endX = Math.cos(baseAngle) * outerRadius;
+        const endZ = Math.sin(baseAngle) * outerRadius;
+        
+        // Применяем закрутку: конец луча поворачивается вокруг оси Y на twistAngle (в радианах)
+        const twistedAngle = baseAngle + twistAngle;
+        const twistedEndX = Math.cos(twistedAngle) * outerRadius;
+        const twistedEndZ = Math.sin(twistedAngle) * outerRadius;
+        
+        // Создаём кривую для луча (прямая линия, но концы заданы)
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(startX, 0, startZ),
+          new THREE.Vector3(twistedEndX, 0, twistedEndZ)
+        ]);
+        
+        const tubeGeo = new THREE.TubeGeometry(curve, 20, 0.08, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({ color, emissive, roughness: 0.4, metalness: 0.3 });
+        const tube = new THREE.Mesh(tubeGeo, tubeMat);
+        tube.castShadow = true;
+        tube.receiveShadow = true;
+        group.add(tube);
+        
+        // Небольшая сфера на конце луча
+        const endSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(0.12, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: new THREE.Color(0xffaa00).multiplyScalar(0.8), roughness: 0.2 })
+        );
+        endSphere.position.set(twistedEndX, 0, twistedEndZ);
+        endSphere.castShadow = true;
+        endSphere.receiveShadow = true;
+        group.add(endSphere);
+      }
+      
+      return group;
+    }
+
+    function createSpiralLines(pointsCount, twistAngle, height) {
+      const spirals = [];
+      const outerRadius = 1.4;
+      const color = 0x44aaff;
+      const turns = 2.5;
+      
+      for (let i = 0; i < pointsCount; i++) {
+        const baseAngle = (i / pointsCount) * Math.PI * 2;
+        const twistedStartAngle = baseAngle + twistAngle;
+        
+        const points = [];
+        const steps = 100;
+        for (let j = 0; j <= steps; j++) {
+          const t = j / steps;
+          const y = t * height;
+          // Радиус немного расширяется кверху
+          const r = outerRadius + t * 0.3;
+          // Угол меняется от twistedStartAngle, закручиваясь
+          const angle = twistedStartAngle + t * Math.PI * 2 * turns;
+          const x = Math.cos(angle) * r;
+          const z = Math.sin(angle) * r;
+          points.push(new THREE.Vector3(x, y, z));
+        }
+        
+        const curve = new THREE.CatmullRomCurve3(points);
+        const tubeGeo = new THREE.TubeGeometry(curve, 100, 0.04, 6, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color,
+          emissive: new THREE.Color(color).multiplyScalar(0.3),
+          roughness: 0.5,
+          transparent: true,
+          opacity: 0.6
+        });
+        const tube = new THREE.Mesh(tubeGeo, tubeMat);
+        tube.castShadow = false;
+        tube.receiveShadow = false;
+        spirals.push(tube);
+      }
+      return spirals;
+    }
+
+    function createParticles(pointsCount, twistAngle, height) {
+      const particles = [];
+      const outerRadius = 1.4;
+      const turns = 2.5;
+      const particleCount = 15;
+      
+      for (let i = 0; i < pointsCount; i++) {
+        const baseAngle = (i / pointsCount) * Math.PI * 2;
+        const twistedStartAngle = baseAngle + twistAngle;
+        
+        for (let k = 0; k < particleCount; k++) {
+          const geo = new THREE.SphereGeometry(0.06, 4, 4);
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0x88ccff,
+            emissive: new THREE.Color(0x2266aa),
+            roughness: 0.2
+          });
+          const particle = new THREE.Mesh(geo, mat);
+          particle.castShadow = false;
+          particle.receiveShadow = false;
+          
+          // Случайная начальная позиция вдоль спирали
+          const t0 = Math.random();
+          const r = outerRadius + t0 * 0.3;
+          const angle = twistedStartAngle + t0 * Math.PI * 2 * turns;
+          const y = t0 * height;
+          particle.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+          
+          // Сохраняем параметры для анимации
+          particle.userData = {
+            baseAngle,
+            twistAngle,
+            turns,
+            outerRadius,
+            height,
+            speed: 0.2 + Math.random() * 0.3,
+            offset: Math.random() * Math.PI * 2
+          };
+          particles.push(particle);
+        }
+      }
+      return particles;
+    }
+
+    // --- Очистка и перестроение ---
+    function rebuildScene(pointsCount, twistAngle) {
+      while(vortexGroup.children.length > 0) {
+        vortexGroup.remove(vortexGroup.children[0]);
+      }
+      currentStarLines = [];
+      currentSpirals = [];
+      currentParticles = [];
+      
+      // Звезда в основании
+      const star = createStarGeometry(pointsCount, twistAngle);
+      vortexGroup.add(star);
+      currentStarLines.push(star);
+      
+      // Спиральные линии (только если закрутка > 0.1)
+      if (twistAngle > 0.1) {
+        const spirals = createSpiralLines(pointsCount, twistAngle, 4.0);
+        spirals.forEach(s => vortexGroup.add(s));
+        currentSpirals = spirals;
+        
+        // Частицы
+        const particles = createParticles(pointsCount, twistAngle, 4.0);
+        particles.forEach(p => vortexGroup.add(p));
+        currentParticles = particles;
+      }
+      
+      // Подпись
+      const labelDiv = document.createElement('div');
+      labelDiv.textContent = `${pointsCount}-лучевая ${twistAngle < 0.15 ? 'звезда (статика)' : 'свастика/коловрат (динамика)'}`;
+      labelDiv.style.color = '#ffffff';
+      labelDiv.style.fontSize = '16px';
+      labelDiv.style.fontWeight = 'bold';
+      labelDiv.style.textShadow = '1px 1px 3px black';
+      labelDiv.style.background = 'rgba(20,20,30,0.8)';
+      labelDiv.style.padding = '4px 12px';
+      labelDiv.style.borderRadius = '20px';
+      const labelObj = new CSS2DObject(labelDiv);
+      labelObj.position.set(0, 4.6, 0);
+      vortexGroup.add(labelObj);
+      currentLabels = [labelObj];
+      
+      // Обновляем статус
+      document.getElementById('statusDisplay').textContent = 
+        `Лучей: ${pointsCount} | Закрутка: ${Math.round(twistAngle * 100 / 1.5)}%`;
+    }
+
+    // --- Управление ---
+    let currentPoints = 8;
+    let currentTwist = 0.0;
+    
+    document.querySelectorAll('[data-points]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-points]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentPoints = parseInt(btn.dataset.points);
+        rebuildScene(currentPoints, currentTwist);
+      });
+    });
+    
+    const twistSlider = document.getElementById('twistSlider');
+    const twistValue = document.getElementById('twistValue');
+    twistSlider.addEventListener('input', (e) => {
+      currentTwist = parseFloat(e.target.value);
+      twistValue.textContent = currentTwist.toFixed(2);
+      rebuildScene(currentPoints, currentTwist);
+    });
+
+    // Инициализация
+    rebuildScene(currentPoints, currentTwist);
+
+    // --- Анимация частиц ---
+    function animateParticles(deltaTime) {
+      currentParticles.forEach(p => {
+        const data = p.userData;
+        // Двигаем частицу вверх по спирали
+        let t = (p.position.y / data.height + data.offset + data.speed * deltaTime * 0.3) % 1.0;
+        if (t < 0) t += 1.0;
+        const r = data.outerRadius + t * 0.3;
+        const angle = data.twistAngle + data.baseAngle + t * Math.PI * 2 * data.turns;
+        const y = t * data.height;
+        p.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+      });
+    }
+
+    // --- Основной цикл ---
+    let clock = new THREE.Clock();
+    function animate() {
+      const delta = clock.getDelta();
+      requestAnimationFrame(animate);
+      
+      // Анимация частиц
+      if (currentParticles.length > 0) {
+        animateParticles(delta);
+      }
+      
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
