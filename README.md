@@ -23,5 +23,29 @@
 Авторство заявляется только в отношении тех элементов, которые действительно созданы автором: например, оригинальной геометрической конструкции, модели, схемы, программного кода или композиции визуализации. Используемые программы, библиотеки, шрифты, текстуры и иные сторонние компоненты не заявляются как собственные разработки автора; при необходимости они указываются в описании соответствующей работы.
 
 
+## Интерактивные 3D-визуализации
+
+Ниже представлены авторские компьютерные и геометрические визуализации. Каждая ссылка открывает соответствующую HTML-страницу.
+
+| № | Название файла | Открыть визуализацию |
+|---|---|---|
+| 1 | IR flash registration scheme | [Открыть](https://marlin005.github.io/visualizations/IR%20flash%20registration%20scheme.html) |
+| 2 | colonii | [Открыть](https://marlin005.github.io/visualizations/colonii.html) |
+| 3 | egg | [Открыть](https://marlin005.github.io/visualizations/egg.html) |
+| 4 | fluctuations | [Открыть](https://marlin005.github.io/visualizations/fluctuations.html) |
+| 5 | knot-based writing | [Открыть](https://marlin005.github.io/visualizations/knot-based%20writing.html) |
+| 6 | kolovrat | [Открыть](https://marlin005.github.io/visualizations/kolovrat.html) |
+| 7 | kub | [Открыть](https://marlin005.github.io/visualizations/kub.html) |
+| 8 | kub2 | [Открыть](https://marlin005.github.io/visualizations/kub2.html) |
+| 9 | kub3 | [Открыть](https://marlin005.github.io/visualizations/kub3.html) |
+| 10 | quarks | [Открыть](https://marlin005.github.io/visualizations/quarks.html) |
+| 11 | rays | [Открыть](https://marlin005.github.io/visualizations/rays.html) |
+| 12 | transistor circuit | [Открыть](https://marlin005.github.io/visualizations/transistor%20circuit.html) |
+
+**Примечание:** для просмотра интерактивных визуализаций используется GitHub Pages. 
+
+
+
+
 Права и использование
 Пожалуйста, ознакомьтесь с файлом [COPYRIGHT.md](COPYRIGHT.md). 
