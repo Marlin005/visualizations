@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Типы эфирных вихрей — 3D визуализация</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #0a0a14;
+    }
+    #info {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #ffffff;
+      background: rgba(0,0,0,0.7);
+      padding: 12px 20px;
+      border-radius: 8px;
+      pointer-events: none;
+      backdrop-filter: blur(5px);
+      border-left: 3px solid #ffaa00;
+    }
+    #info h1 {
+      margin: 0;
+      font-size: 1.8rem;
+      font-weight: 400;
+      letter-spacing: 1px;
+    }
+    #info p {
+      margin: 5px 0 0;
+      font-size: 0.9rem;
+      opacity: 0.8;
+    }
+    .controls {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(20, 20, 30, 0.8);
+      padding: 15px 25px;
+      border-radius: 50px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.15);
+      z-index: 10;
+      max-width: 95vw;
+    }
+    .controls button {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #ddd;
+      padding: 10px 18px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.3s ease;
+      white-space: nowrap;
+      letter-spacing: 0.5px;
+      backdrop-filter: blur(5px);
+    }
+    .controls button:hover {
+      background: rgba(255, 170, 0, 0.25);
+      border-color: #ffaa00;
+      color: #fff;
+      box-shadow: 0 0 15px rgba(255,170,0,0.3);
+    }
+    .controls button.active {
+      background: #ffaa00;
+      border-color: #ffaa00;
+      color: #0a0a14;
+      font-weight: bold;
+      box-shadow: 0 0 20px #ffaa00aa;
+    }
+    @media (max-width: 750px) {
+      .controls {
+        gap: 6px;
+        padding: 12px 15px;
+        border-radius: 30px;
+      }
+      .controls button {
+        padding: 8px 12px;
+        font-size: 0.75rem;
+      }
+      #info h1 {
+        font-size: 1.3rem;
+      }
+    }
+    .instruction {
+      position: absolute;
+      bottom: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,0.5);
+      font-size: 0.8rem;
+      background: rgba(0,0,0,0.5);
+      padding: 5px 15px;
+      border-radius: 20px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">
+    <h1>🌀 Эфирные вихри</h1>
+    <p>Типы закручивания и геометрические проекции</p>
+  </div>
+  <div class="instruction">🖱 Вращайте мышью | 📜 Скролл для зума | Кнопки внизу — переключение типа</div>
+  <div class="controls" id="controls-container">
+    <!-- Кнопки будут созданы динамически -->
+  </div>
+
+  <!-- Подключаем Three.js и аддоны -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.126.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.126.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // --- Конфигурация типов вихрей ---
+    // Каждый тип: name, geometryType (звезда/многоугольник), numSpirals, spiralRadius, spiralHeight, turns, color, offsetAngle, asymmetry
+    const vortexTypes = [
+      {
+        id: 'straight',
+        name: 'Прямой луч',
+        description: 'Линейный импульс, минимальное закручивание',
+        numSpirals: 1,
+        spiralRadius: 0.15,
+        turns: 0.2,
+        height: 4.5,
+        color: 0x4da6ff,
+        geometryType: 'line', // просто линия
+        starPoints: 0,
+        asymmetry: 0
+      },
+      {
+        id: 'phillips',
+        name: 'Крестовой (Phillips)',
+        description: 'Два перпендикулярных вихря',
+        numSpirals: 2,
+        spiralRadius: 0.9,
+        turns: 2.5,
+        height: 4.2,
+        color: 0xff6644,
+        geometryType: 'cross',
+        starPoints: 4,
+        asymmetry: 0,
+        angleOffset: 0
+      },
+      {
+        id: 'torx',
+        name: 'Torx (6 лучей)',
+        description: 'Шестилучевая звезда, равномерный вихрь',
+        numSpirals: 6,
+        spiralRadius: 0.85,
+        turns: 3.0,
+        height: 4.0,
+        color: 0xffaa00,
+        geometryType: 'star',
+        starPoints: 6,
+        asymmetry: 0
+      },
+      {
+        id: 'pentagram',
+        name: 'Пентаграмма (5 лучей)',
+        description: 'Пятилучевая звезда, вихрь микрокосма',
+        numSpirals: 5,
+        spiralRadius: 0.9,
+        turns: 2.8,
+        height: 4.0,
+        color: 0xcc44ff,
+        geometryType: 'star',
+        starPoints: 5,
+        asymmetry: 0
+      },
+      {
+        id: 'hexagram',
+        name: 'Гексаграмма (6)',
+        description: 'Два треугольника, вихрь равновесия',
+        numSpirals: 6,
+        spiralRadius: 0.8,
+        turns: 3.2,
+        height: 4.0,
+        color: 0x44ddff,
+        geometryType: 'hexagram',
+        starPoints: 6,
+        asymmetry: 0
+      },
+      {
+        id: 'octagram',
+        name: 'Восьмилучевая (Изида)',
+        description: '8 лучей, вихрь высшей октавы',
+        numSpirals: 8,
+        spiralRadius: 0.85,
+        turns: 3.0,
+        height: 4.0,
+        color: 0xff88cc,
+        geometryType: 'star',
+        starPoints: 8,
+        asymmetry: 0
+      },
+      {
+        id: 'asymmetric',
+        name: 'Асимметричная резьба',
+        description: 'Переменный шаг, адаптивный вихрь',
+        numSpirals: 3,
+        spiralRadius: 0.8,
+        turns: 3.0,
+        height: 4.0,
+        color: 0x88dd88,
+        geometryType: 'triangle',
+        starPoints: 3,
+        asymmetry: 0.4
+      },
+      {
+        id: 'drill',
+        name: 'Сверло с крылышками',
+        description: 'Расширяющийся наконечник',
+        numSpirals: 4,
+        spiralRadius: 0.6,
+        turns: 2.5,
+        height: 4.0,
+        color: 0xcccccc,
+        geometryType: 'star',
+        starPoints: 4,
+        asymmetry: 0,
+        flare: true
+      },
+      {
+        id: 'anchor',
+        name: 'Анкер (стоячая волна)',
+        description: 'Узлы и расширения, удерживающая структура',
+        numSpirals: 4,
+        spiralRadius: 0.7,
+        turns: 4.0,
+        height: 4.0,
+        color: 0xdd9966,
+        geometryType: 'anchor',
+        starPoints: 4,
+        asymmetry: 0,
+        anchorMode: true
+      }
+    ];
+
+    // --- Инициализация сцены ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a14);
+    
+    // Добавим туман для глубины
+    scene.fog = new THREE.Fog(0x0a0a14, 5, 15);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 30);
+    camera.position.set(5, 3.5, 6);
+    camera.lookAt(0, 1.5, 0);
+
+    // Основной рендерер
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    // CSS рендерер для подписей
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0px';
+    labelRenderer.domElement.style.left = '0px';
+    labelRenderer.domElement.style.pointerEvents = 'none'; // чтобы не мешал кнопкам
+    document.body.appendChild(labelRenderer.domElement);
+
+    // OrbitControls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.8;
+    controls.zoomSpeed = 1.2;
+    controls.target.set(0, 1.8, 0);
+    controls.update();
+    controls.maxPolarAngle = Math.PI; // можно смотреть снизу
+    controls.minDistance = 2.5;
+    controls.maxDistance = 12;
+
+    // --- Освещение ---
+    const ambientLight = new THREE.AmbientLight(0x334466);
+    scene.add(ambientLight);
+    
+    const dirLight1 = new THREE.DirectionalLight(0xffeedd, 1.2);
+    dirLight1.position.set(1, 3, 2);
+    dirLight1.castShadow = true;
+    dirLight1.receiveShadow = true;
+    dirLight1.shadow.mapSize.width = 1024;
+    dirLight1.shadow.mapSize.height = 1024;
+    dirLight1.shadow.camera.near = 0.5;
+    dirLight1.shadow.camera.far = 20;
+    dirLight1.shadow.camera.left = -5;
+    dirLight1.shadow.camera.right = 5;
+    dirLight1.shadow.camera.top = 5;
+    dirLight1.shadow.camera.bottom = -5;
+    scene.add(dirLight1);
+    
+    const dirLight2 = new THREE.DirectionalLight(0xccddff, 0.8);
+    dirLight2.position.set(-2, 1, -3);
+    scene.add(dirLight2);
+    
+    // Подсветка снизу
+    const pointLight = new THREE.PointLight(0x4466aa, 0.6, 8);
+    pointLight.position.set(0, 0.5, 0);
+    scene.add(pointLight);
+
+    // Сетка на полу
+    const gridHelper = new THREE.GridHelper(5, 20, 0x335577, 0x224466);
+    gridHelper.position.y = -0.01;
+    scene.add(gridHelper);
+    
+    // Полупрозрачная плоскость для теней
+    const planeGeometry = new THREE.CircleGeometry(2.8, 32);
+    const planeMaterial = new THREE.MeshPhongMaterial({ color: 0x112233, side: THREE.DoubleSide, transparent: true, opacity: 0.2 });
+    const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = -0.02;
+    plane.receiveShadow = true;
+    scene.add(plane);
+
+    // --- Группа для вихря ---
+    const vortexGroup = new THREE.Group();
+    scene.add(vortexGroup);
+
+    // Массивы для объектов текущего вихря
+    let currentSpiralLines = [];
+    let currentGeometryObject = null;
+    let currentLabels = [];
+
+    // --- Функция создания геометрической фигуры в основании ---
+    function createBaseGeometry(type, starPoints, color, heightOffset = 0.0) {
+      const group = new THREE.Group();
+      const yPos = heightOffset;
+      
+      if (type === 'line') {
+        // Просто маленькая точка или короткая линия
+        const lineGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.6, 8);
+        const lineMesh = new THREE.Mesh(lineGeo, new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.4) }));
+        lineMesh.position.y = yPos + 0.3;
+        lineMesh.castShadow = true;
+        lineMesh.receiveShadow = true;
+        group.add(lineMesh);
+        return group;
+      }
+      
+      if (type === 'cross') {
+        // Две перпендикулярные линии (крест)
+        const armLength = 1.0;
+        const armGeo = new THREE.BoxGeometry(armLength * 2, 0.08, 0.08);
+        const armMat = new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.3) });
+        const arm1 = new THREE.Mesh(armGeo, armMat);
+        arm1.position.y = yPos;
+        arm1.castShadow = true;
+        arm1.receiveShadow = true;
+        group.add(arm1);
+        const arm2 = new THREE.Mesh(armGeo, armMat);
+        arm2.rotation.y = Math.PI / 2;
+        arm2.position.y = yPos;
+        arm2.castShadow = true;
+        arm2.receiveShadow = true;
+        group.add(arm2);
+        return group;
+      }
+      
+      if (type === 'hexagram') {
+        // Два треугольника, образующих гексаграмму
+        const triangleShape = new THREE.Shape();
+        const outerRadius = 1.0;
+        // Построим треугольник вершиной вверх
+        triangleShape.moveTo(0, outerRadius);
+        triangleShape.lineTo(outerRadius * Math.sin(Math.PI/3), -outerRadius * Math.cos(Math.PI/3));
+        triangleShape.lineTo(-outerRadius * Math.sin(Math.PI/3), -outerRadius * Math.cos(Math.PI/3));
+        triangleShape.closePath();
+        
+        const extrudeSettings = { depth: 0.06, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03 };
+        const geom1 = new THREE.ExtrudeGeometry(triangleShape, extrudeSettings);
+        const mesh1 = new THREE.Mesh(geom1, new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.3), roughness: 0.4 }));
+        mesh1.position.y = yPos - 0.03;
+        mesh1.rotation.x = -Math.PI / 2;
+        mesh1.castShadow = true;
+        mesh1.receiveShadow = true;
+        group.add(mesh1);
+        
+        const mesh2 = new THREE.Mesh(geom1, new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.3), roughness: 0.4 }));
+        mesh2.position.y = yPos - 0.01;
+        mesh2.rotation.x = -Math.PI / 2;
+        mesh2.rotation.z = Math.PI; // перевернутый треугольник
+        mesh2.castShadow = true;
+        mesh2.receiveShadow = true;
+        group.add(mesh2);
+        return group;
+      }
+      
+      if (type === 'triangle') {
+        const triangleShape = new THREE.Shape();
+        const r = 0.9;
+        triangleShape.moveTo(0, r);
+        triangleShape.lineTo(r * Math.sin(Math.PI/3), -r * Math.cos(Math.PI/3));
+        triangleShape.lineTo(-r * Math.sin(Math.PI/3), -r * Math.cos(Math.PI/3));
+        triangleShape.closePath();
+        const geom = new THREE.ExtrudeGeometry(triangleShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04 });
+        const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.3), roughness: 0.4 }));
+        mesh.position.y = yPos - 0.04;
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        return group;
+      }
+      
+      if (type === 'anchor') {
+        // Несколько колец и узлов по высоте для обозначения стоячей волны
+        const ringMat = new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.3), roughness: 0.5 });
+        for (let i = 0; i <= 4; i++) {
+          const ringGeo = new THREE.TorusGeometry(0.7 + i*0.1, 0.06, 16, 32);
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.position.y = yPos + i * 0.9;
+          ring.rotation.x = Math.PI / 2;
+          ring.castShadow = true;
+          ring.receiveShadow = true;
+          group.add(ring);
+        }
+        return group;
+      }
+      
+      if (type === 'star' || !type) {
+        // Звезда с заданным числом лучей
+        const starGroup = new THREE.Group();
+        const outerR = 1.0;
+        const innerR = 0.45;
+        const pointsCount = starPoints || 5;
+        const angleStep = Math.PI / pointsCount;
+        
+        // Создаем лучи как цилиндры
+        for (let i = 0; i < pointsCount; i++) {
+          const angle = i * 2 * Math.PI / pointsCount;
+          const dirX = Math.sin(angle);
+          const dirZ = Math.cos(angle);
+          const beamGeo = new THREE.CylinderGeometry(0.08, 0.12, outerR, 6);
+          const beam = new THREE.Mesh(beamGeo, new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.3), roughness: 0.4 }));
+          beam.position.set(dirX * outerR/2, yPos, dirZ * outerR/2);
+          beam.rotation.z = Math.PI/2;
+          beam.rotation.y = angle;
+          beam.castShadow = true;
+          beam.receiveShadow = true;
+          starGroup.add(beam);
+        }
+        // Центральная сфера
+        const sphereGeo = new THREE.SphereGeometry(0.25, 16, 16);
+        const sphere = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.5), roughness: 0.3 }));
+        sphere.position.y = yPos;
+        sphere.castShadow = true;
+        sphere.receiveShadow = true;
+        starGroup.add(sphere);
+        return starGroup;
+      }
+      
+      return group;
+    }
+
+    // --- Создание спиральных линий (трубок) ---
+    function createSpiralLines(num, radius, height, turns, color, asymmetry = 0, flare = false, anchorMode = false) {
+      const lines = [];
+      const baseAngleOffset = (Math.PI * 2) / num;
+      
+      for (let i = 0; i < num; i++) {
+        const points = [];
+        const steps = 180;
+        const startAngle = i * baseAngleOffset;
+        
+        for (let j = 0; j <= steps; j++) {
+          const t = j / steps;
+          // Высота
+          let y = t * height;
+          
+          // Радиус может меняться для эффекта "сверла с крылышками" или "анкера"
+          let r = radius;
+          if (flare) {
+            // Расширение к концу (наконечник)
+            if (t > 0.7) {
+              r = radius + (t - 0.7) * 1.5;
+            }
+          }
+          if (anchorMode) {
+            // Узлы и расширения
+            r = radius + Math.sin(t * Math.PI * 4) * 0.2;
+          }
+          
+          // Угол с учётом асимметрии (переменный шаг)
+          let angleOffset = 0;
+          if (asymmetry !== 0) {
+            angleOffset = Math.sin(t * Math.PI * 2) * asymmetry;
+          }
+          
+          const totalTurns = turns;
+          const angle = startAngle + t * Math.PI * 2 * totalTurns + angleOffset;
+          
+          const x = Math.cos(angle) * r;
+          const z = Math.sin(angle) * r;
+          points.push(new THREE.Vector3(x, y, z));
+        }
+        
+        const curve = new THREE.CatmullRomCurve3(points);
+        const tubeGeo = new THREE.TubeGeometry(curve, 150, 0.06, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: color,
+          emissive: new THREE.Color(color).multiplyScalar(0.25),
+          roughness: 0.4,
+          metalness: 0.3
+        });
+        const tube = new THREE.Mesh(tubeGeo, tubeMat);
+        tube.castShadow = true;
+        tube.receiveShadow = true;
+        lines.push(tube);
+      }
+      return lines;
+    }
+
+    // --- Очистка и создание нового вихря ---
+    function buildVortex(typeConfig) {
+      // Удаляем старые объекты
+      while(vortexGroup.children.length > 0) {
+        vortexGroup.remove(vortexGroup.children[0]);
+      }
+      // Очищаем ссылки
+      currentSpiralLines = [];
+      currentGeometryObject = null;
+      
+      const { numSpirals, spiralRadius, turns, height, color, geometryType, starPoints, asymmetry, flare, anchorMode } = typeConfig;
+      
+      // Создаем спирали
+      const lines = createSpiralLines(numSpirals, spiralRadius, height, turns, color, asymmetry, flare, anchorMode);
+      lines.forEach(line => vortexGroup.add(line));
+      currentSpiralLines = lines;
+      
+      // Создаем геометрическую фигуру в основании (y = 0)
+      const baseGeo = createBaseGeometry(geometryType, starPoints, color, 0.0);
+      vortexGroup.add(baseGeo);
+      currentGeometryObject = baseGeo;
+      
+      // Добавляем небольшую сферу в вершине
+      const topSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 16, 16),
+        new THREE.MeshStandardMaterial({ color: color, emissive: new THREE.Color(color).multiplyScalar(0.6), roughness: 0.2 })
+      );
+      topSphere.position.set(0, height, 0);
+      topSphere.castShadow = true;
+      topSphere.receiveShadow = true;
+      vortexGroup.add(topSphere);
+      
+      // Добавляем подписи (CSS2D) для обозначения типа
+      if (currentLabels.length > 0) {
+        currentLabels.forEach(label => vortexGroup.remove(label));
+      }
+      currentLabels = [];
+      
+      const labelDiv = document.createElement('div');
+      labelDiv.textContent = typeConfig.name;
+      labelDiv.style.color = '#ffffff';
+      labelDiv.style.fontSize = '16px';
+      labelDiv.style.fontWeight = 'bold';
+      labelDiv.style.textShadow = '1px 1px 3px black';
+      labelDiv.style.background = 'rgba(20,20,30,0.8)';
+      labelDiv.style.padding = '4px 12px';
+      labelDiv.style.borderRadius = '20px';
+      const labelObj = new CSS2DObject(labelDiv);
+      labelObj.position.set(0, height + 0.5, 0);
+      vortexGroup.add(labelObj);
+      currentLabels.push(labelObj);
+    }
+
+    // --- Создание кнопок ---
+    const controlsContainer = document.getElementById('controls-container');
+    let activeButton = null;
+    
+    vortexTypes.forEach((type, index) => {
+      const btn = document.createElement('button');
+      btn.textContent = type.name;
+      btn.dataset.index = index;
+      btn.addEventListener('click', () => {
+        if (activeButton) {
+          activeButton.classList.remove('active');
+        }
+        btn.classList.add('active');
+        activeButton = btn;
+        buildVortex(type);
+      });
+      controlsContainer.appendChild(btn);
+      if (index === 2) { // Torx по умолчанию
+        btn.classList.add('active');
+        activeButton = btn;
+      }
+    });
+
+    // Построить вихрь по умолчанию (Torx)
+    buildVortex(vortexTypes[2]);
+
+    // --- Анимация и рендеринг ---
+    function animate() {
+      requestAnimationFrame(animate);
+      
+      // Легкое вращение всей группы? Нет, чтобы пользователь сам крутил.
+      // Но можно добавить медленное вращение геометрической фигуры? Не будем, чтобы не отвлекать.
+      
+      controls.update();
+      
+      // Рендер
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+    
+    animate();
+
+    // Обработка изменения размера окна
+    window.addEventListener('resize', onWindowResize, false);
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    
+    console.log('3D визуализация эфирных вихрей запущена. Используйте кнопки для переключения типов.');
+  </script>
+</body>
+</html>
