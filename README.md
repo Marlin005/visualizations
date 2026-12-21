@@ -34,7 +34,6 @@
 | 11 | rays | [Открыть](https://marlin005.github.io/visualizations/rays.html) |
 | 12 | transistor circuit | [Открыть](https://marlin005.github.io/visualizations/transistor%20circuit.html) |
 
-**Примечание:** для просмотра интерактивных визуализаций используется GitHub Pages. 
 
 
 
