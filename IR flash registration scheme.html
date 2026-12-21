@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Схема регистрации ИК-вспышек</title>
+    <style>
+        body {
+            margin: 0;
+            background: #1a1f2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+            color: #ccc;
+        }
+        .container {
+            text-align: center;
+            padding: 20px;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border: 1px solid #333;
+            border-radius: 8px;
+            background: #111520;
+            max-width: 100%;
+            height: auto;
+        }
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        .btn-flash {
+            background: #e94560;
+            color: white;
+        }
+        .btn-flash:hover {
+            background: #ff6b81;
+        }
+        .btn-flash:active {
+            background: #c23152;
+        }
+        .btn-auto {
+            background: #2d6a4f;
+            color: white;
+        }
+        .btn-auto:hover {
+            background: #40916c;
+        }
+        .btn-auto.active {
+            background: #d62828;
+        }
+        .info {
+            color: #888;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #aaa;
+        }
+        .legend span {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .legend .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <canvas id="canvas"></canvas>
+        <div class="controls">
+            <button class="btn-flash" id="btnFlash">⚡ Импульс</button>
+            <button class="btn-auto" id="btnAuto">▶ Авто-вспышки</button>
+        </div>
+        <div class="info">Нажимайте «Импульс» для симуляции ИК-вспышки | Осциллограф показывает сигнал на выходе</div>
+        <div class="legend">
+            <span><span class="dot" style="background:#4cc9f0;"></span> ИК-фотодиод BPW34</span>
+            <span><span class="dot" style="background:#f72585;"></span> ОУ LM358</span>
+            <span><span class="dot" style="background:#ffd166;"></span> Arduino</span>
+            <span><span class="dot" style="background:#06d6a0;"></span> Сигнал</span>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Адаптивный размер
+        const WIDTH = 900;
+        const HEIGHT = 550;
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+
+        // Состояния
+        let flashActive = false;
+        let flashProgress = 0;     // 0..1
+        let signalValue = 0;       // текущее значение на осциллографе
+        let oscTrace = [];         // история для осциллографа
+        const MAX_TRACE = 200;
+        let autoMode = false;
+        let autoTimer = null;
+        let autoCountdown = 0;
+
+        // Инициализация осциллографа
+        for (let i = 0; i < MAX_TRACE; i++) oscTrace.push(0);
+
+        // Позиции компонентов
+        const photodiode = { x: 120, y: 180, w: 40, h: 40 };
+        const opamp = { x: 310, y: 150, w: 80, h: 100 };
+        const arduino = { x: 560, y: 200, w: 100, h: 80 };
+        const oscScreen = { x: 560, y: 350, w: 280, h: 160 };
+
+        function drawPhotodiode(x, y, w, h) {
+            // Символ фотодиода
+            ctx.strokeStyle = '#4cc9f0';
+            ctx.lineWidth = 2.5;
+            // Корпус
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + w, y);
+            ctx.lineTo(x + w, y + h);
+            ctx.lineTo(x, y + h);
+            ctx.closePath();
+            ctx.stroke();
+            // Стрелки (фотодиод)
+            ctx.fillStyle = '#4cc9f0';
+            ctx.beginPath();
+            ctx.moveTo(x + w/2, y - 8);
+            ctx.lineTo(x + w/2 - 6, y);
+            ctx.lineTo(x + w/2 + 6, y);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x + w/2, y + h + 8);
+            ctx.lineTo(x + w/2 - 6, y + h);
+            ctx.lineTo(x + w/2 + 6, y + h);
+            ctx.fill();
+            // Подпись
+            ctx.fillStyle = '#4cc9f0';
+            ctx.font = '12px monospace';
+            ctx.fillText('BPW34', x + w/2 - 25, y - 14);
+            ctx.fillText('ИК-фотодиод', x + w/2 - 35, y + h + 24);
+        }
+
+        function drawOpAmp(x, y, w, h) {
+            // Треугольник ОУ
+            ctx.strokeStyle = '#f72585';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + w, y + h/2);
+            ctx.lineTo(x, y + h);
+            ctx.closePath();
+            ctx.stroke();
+            // Входы
+            ctx.beginPath();
+            ctx.moveTo(x - 20, y + h * 0.3);
+            ctx.lineTo(x, y + h * 0.3);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x - 20, y + h * 0.7);
+            ctx.lineTo(x, y + h * 0.7);
+            ctx.stroke();
+            // Выход
+            ctx.beginPath();
+            ctx.moveTo(x + w, y + h/2);
+            ctx.lineTo(x + w + 25, y + h/2);
+            ctx.stroke();
+            // Питание (сверху/снизу)
+            ctx.beginPath();
+            ctx.moveTo(x + w*0.4, y - 5);
+            ctx.lineTo(x + w*0.4, y - 18);
+            ctx.stroke();
+            ctx.fillStyle = '#f72585';
+            ctx.font = '11px monospace';
+            ctx.fillText('+5V', x + w*0.4 - 12, y - 22);
+            ctx.beginPath();
+            ctx.moveTo(x + w*0.6, y + h + 5);
+            ctx.lineTo(x + w*0.6, y + h + 18);
+            ctx.stroke();
+            ctx.fillText('GND', x + w*0.6 - 14, y + h + 32);
+            // Подпись
+            ctx.fillText('LM358', x + w/2 - 22, y + h/2 + 4);
+        }
+
+        function drawArduino(x, y, w, h) {
+            // Прямоугольник платы
+            ctx.fillStyle = '#1a3a4a';
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 6);
+            ctx.fill();
+            ctx.stroke();
+            // USB порт
+            ctx.fillStyle = '#555';
+            ctx.fillRect(x + w/2 - 10, y - 8, 20, 8);
+            // Пины
+            ctx.fillStyle = '#ffd166';
+            for (let i = 0; i < 6; i++) {
+                ctx.fillRect(x + 10 + i * 14, y + h - 6, 8, 4);
+            }
+            ctx.fillStyle = '#ffd166';
+            ctx.font = '12px monospace';
+            ctx.fillText('Arduino', x + w/2 - 28, y + h/2 + 4);
+            ctx.fillText('(A0)', x + 10, y + h - 10);
+        }
+
+        function drawResistor(x, y, value) {
+            ctx.strokeStyle = '#aaa';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x - 15, y);
+            ctx.lineTo(x, y);
+            for (let i = 0; i < 4; i++) {
+                const sign = (i % 2 === 0) ? -1 : 1;
+                ctx.lineTo(x + 5 + i * 8, y + sign * 8);
+            }
+            ctx.lineTo(x + 37, y);
+            ctx.lineTo(x + 52, y);
+            ctx.stroke();
+            ctx.fillStyle = '#ccc';
+            ctx.font = '10px monospace';
+            ctx.fillText(value, x + 15, y - 12);
+        }
+
+        function drawConnection(x1, y1, x2, y2, color = '#555') {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            // Вертикально-горизонтальная трассировка
+            const midX = (x1 + x2) / 2;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(midX, y1);
+            ctx.lineTo(midX, y2);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+
+        function drawOscilloscope(x, y, w, h) {
+            // Экран
+            ctx.fillStyle = '#0a0e14';
+            ctx.strokeStyle = '#06d6a0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 6);
+            ctx.fill();
+            ctx.stroke();
+            // Сетка
+            ctx.strokeStyle = '#1a3028';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < 4; i++) {
+                const ly = y + (h / 4) * (i + 1);
+                ctx.beginPath();
+                ctx.moveTo(x, ly);
+                ctx.lineTo(x + w, ly);
+                ctx.stroke();
+            }
+            for (let i = 0; i < 6; i++) {
+                const lx = x + (w / 6) * (i + 1);
+                ctx.beginPath();
+                ctx.moveTo(lx, y);
+                ctx.lineTo(lx, y + h);
+                ctx.stroke();
+            }
+            // Сигнал
+            ctx.strokeStyle = '#06d6a0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const stepX = w / MAX_TRACE;
+            for (let i = 0; i < oscTrace.length; i++) {
+                const sx = x + i * stepX;
+                const sy = y + h/2 - oscTrace[i] * (h/2 - 10);
+                if (i === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+            }
+            ctx.stroke();
+            // Подпись
+            ctx.fillStyle = '#06d6a0';
+            ctx.font = '12px monospace';
+            ctx.fillText('Осциллограф', x + w/2 - 50, y - 8);
+            ctx.fillText('(Serial Plotter)', x + w/2 - 55, y + 14);
+        }
+
+        function drawPulseOverlay(progress) {
+            // Светящийся круг вокруг фотодиода
+            const cx = photodiode.x + photodiode.w/2;
+            const cy = photodiode.y + photodiode.h/2;
+            const alpha = Math.sin(progress * Math.PI) * 0.6;
+            const radius = 30 + progress * 50;
+            const gradient = ctx.createRadialGradient(cx, cy, 10, cx, cy, radius);
+            gradient.addColorStop(0, `rgba(255, 80, 80, ${alpha})`);
+            gradient.addColorStop(0.5, `rgba(255, 150, 50, ${alpha * 0.6})`);
+            gradient.addColorStop(1, 'rgba(255, 200, 50, 0)');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Сигнал по цепи
+            const signalAlpha = Math.max(0, (progress - 0.1) * 1.2);
+            if (signalAlpha > 0) {
+                // От фотодиода к ОУ
+                const startX = photodiode.x + photodiode.w;
+                const startY = photodiode.y + photodiode.h/2;
+                const endX = opamp.x - 20;
+                const endY = opamp.y + opamp.h * 0.3;
+                const midX = (startX + endX) / 2;
+                const px = startX + (endX - startX) * signalAlpha;
+                const py = startY + (endY - startY) * signalAlpha;
+                // Отрисовка "бегущей" точки
+                ctx.fillStyle = '#ff6b6b';
+                ctx.beginPath();
+                ctx.arc(px, (startY + endY)/2 - Math.sin(signalAlpha * Math.PI) * 15, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (progress > 0.3) {
+                const alpha2 = Math.min(1, (progress - 0.3) * 2);
+                const outX = opamp.x + opamp.w + 25;
+                const outY = opamp.y + opamp.h/2;
+                const ardInX = arduino.x + 10;
+                const ardInY = arduino.y + 10;
+                const px2 = outX + (ardInX - outX) * alpha2;
+                const py2 = outY + (ardInY - outY) * alpha2;
+                ctx.fillStyle = '#ff6b6b';
+                ctx.beginPath();
+                ctx.arc(px2, py2, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function updateOscilloscope(value) {
+            oscTrace.push(value);
+            if (oscTrace.length > MAX_TRACE) oscTrace.shift();
+            signalValue = value;
+        }
+
+        function triggerFlash() {
+            flashActive = true;
+            flashProgress = 0;
+            // Генерируем сигнал: быстрый пик и затухание
+            const peak = 0.6 + Math.random() * 0.4;
+            updateOscilloscope(peak);
+            // Добавляем шум после пика
+            setTimeout(() => {
+                for (let i = 0; i < 15; i++) {
+                    setTimeout(() => {
+                        updateOscilloscope(peak * Math.exp(-i/5) + (Math.random() - 0.5) * 0.1);
+                    }, i * 15);
+                }
+            }, 20);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+            // Заголовок
+            ctx.fillStyle = '#fff';
+            ctx.font = '18px monospace';
+            ctx.fillText('Схема регистрации ИК-вспышек камер наблюдения', WIDTH/2 - 280, 30);
+
+            // Соединительные провода
+            drawConnection(photodiode.x + photodiode.w, photodiode.y + photodiode.h/2,
+                          opamp.x - 20, opamp.y + opamp.h * 0.3, '#555');
+            drawConnection(opamp.x + opamp.w + 25, opamp.y + opamp.h/2,
+                          arduino.x + 10, arduino.y + 10, '#555');
+            // Линия к осциллографу от Arduino
+            ctx.strokeStyle = '#555';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(arduino.x + arduino.w/2, arduino.y + arduino.h);
+            ctx.lineTo(oscScreen.x + oscScreen.w/2, oscScreen.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Резисторы
+            drawResistor(photodiode.x + photodiode.w + 10, photodiode.y - 10, '10k');
+            drawResistor(opamp.x - 60, opamp.y + opamp.h * 0.7 - 10, '1k');
+            drawResistor(opamp.x - 60, opamp.y - 30, '100k');
+
+            // Компоненты
+            drawPhotodiode(photodiode.x, photodiode.y, photodiode.w, photodiode.h);
+            drawOpAmp(opamp.x, opamp.y, opamp.w, opamp.h);
+            drawArduino(arduino.x, arduino.y, arduino.w, arduino.h);
+            drawOscilloscope(oscScreen.x, oscScreen.y, oscScreen.w, oscScreen.h);
+
+            // Импульс
+            if (flashActive) {
+                flashProgress += 0.025;
+                if (flashProgress >= 1.0) {
+                    flashActive = false;
+                    flashProgress = 0;
+                }
+                drawPulseOverlay(flashProgress);
+            }
+
+            // Подписи к соединениям
+            ctx.fillStyle = '#888';
+            ctx.font = '10px monospace';
+            ctx.fillText('Сигнал', photodiode.x + photodiode.w + 30, photodiode.y - 30);
+            ctx.fillText('Усиленный', opamp.x + opamp.w + 30, opamp.y + opamp.h/2 - 10);
+            ctx.fillText('сигнал', opamp.x + opamp.w + 30, opamp.y + opamp.h/2 + 6);
+        }
+
+        function animate() {
+            draw();
+            // Авто-вспышки
+            if (autoMode) {
+                autoCountdown--;
+                if (autoCountdown <= 0) {
+                    triggerFlash();
+                    autoCountdown = 40 + Math.floor(Math.random() * 60);
+                }
+            }
+            // Добавляем случайный шум на осциллограф в фоне
+            if (Math.random() < 0.08 && !flashActive) {
+                updateOscilloscope((Math.random() - 0.5) * 0.15);
+            }
+            requestAnimationFrame(animate);
+        }
+
+        document.getElementById('btnFlash').addEventListener('click', triggerFlash);
+        document.getElementById('btnAuto').addEventListener('click', function() {
+            autoMode = !autoMode;
+            const btn = this;
+            if (autoMode) {
+                btn.textContent = '⏸ Стоп';
+                btn.classList.add('active');
+                autoCountdown = 10;
+            } else {
+                btn.textContent = '▶ Авто-вспышки';
+                btn.classList.remove('active');
+            }
+        });
+
+        // Полифилл roundRect для старых браузеров
+        if (!ctx.roundRect) {
+            ctx.roundRect = function(x, y, w, h, r) {
+                if (typeof r === 'number') r = { tl: r, tr: r, br: r, bl: r };
+                ctx.beginPath();
+                ctx.moveTo(x + r.tl, y);
+                ctx.lineTo(x + w - r.tr, y);
+                ctx.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+                ctx.lineTo(x + w, y + h - r.br);
+                ctx.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+                ctx.lineTo(x + r.bl, y + h);
+                ctx.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+                ctx.lineTo(x, y + r.tl);
+                ctx.quadraticCurveTo(x, y, x + r.tl, y);
+                ctx.closePath();
+            };
+        }
+
+        animate();
+    </script>
+</body>
+</html>
