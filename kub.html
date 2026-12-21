@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Куб: 6, 7, 8, 12 и переход к новому кубу</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #111;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #eee;
+            background: rgba(0,0,0,0.7);
+            padding: 12px 20px;
+            border-radius: 8px;
+            pointer-events: none;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        #info span {
+            font-weight: bold;
+            color: #ffaa00;
+        }
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button {
+            padding: 10px 18px;
+            font-size: 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #333;
+            color: #ddd;
+            transition: background 0.3s;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #555;
+        }
+        button.active {
+            background: #ffaa00;
+            color: #000;
+        }
+        .legend {
+            position: absolute;
+            bottom: 100px;
+            right: 20px;
+            color: #ccc;
+            background: rgba(0,0,0,0.6);
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .axis-label {
+            position: absolute;
+            color: white;
+            font-size: 12px;
+            text-shadow: 1px 1px 2px black;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🟦 <span>Куб</span>: 6 граней · 8 вершин · 12 рёбер<br>
+        🔴 <span>Центр (7)</span>: точка пересечения осей X, Y, Z<br>
+        🔵 <span>8 вершин</span> как триграммы Багуа (000 – 111)<br>
+        🔶 <span>12 рёбер</span> (удвоенные 6)<br>
+        🟢 <span>Сечение</span>: квадрат — основа нового куба
+    </div>
+    <div class="legend">
+        🟥 Ось X · 🟩 Ось Y · 🟦 Ось Z<br>
+        🔴 Центр (Седьмая точка) · 🟡 Вершины
+    </div>
+    <div class="controls">
+        <button id="btn-default">Вид по умолчанию</button>
+        <button id="btn-hexagon">Вид вдоль диагонали (6-угольник)</button>
+        <button id="btn-section">Показать сечение (новый квадрат)</button>
+        <button id="btn-axes">Показать/скрыть оси и центр</button>
+        <button id="btn-vertices">Подписать вершины</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // Сцена, камера, рендереры
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111111);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(4, 3.5, 5);
+        camera.lookAt(0, 0, 0);
+
+        // WebGL рендерер
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2 рендерер для меток
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none'; // чтобы метки не мешали кликам
+        document.body.appendChild(labelRenderer.domElement);
+
+        // OrbitControls для вращения
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.rotateSpeed = 0.8;
+        controls.target.set(0, 0, 0);
+
+        // ---- ГЕОМЕТРИЯ КУБА ----
+        const cubeSize = 2;
+        const half = cubeSize / 2;
+        
+        // Каркас куба (12 рёбер)
+        const boxGeometry = new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize);
+        const edges = new THREE.EdgesGeometry(boxGeometry);
+        const edgeLines = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffaa00, linewidth: 1 })); // linewidth не поддерживается везде
+        scene.add(edgeLines);
+
+        // Полупрозрачные грани для наглядности
+        const transparentMat = new THREE.MeshBasicMaterial({ color: 0x3366aa, transparent: true, opacity: 0.15 });
+        const cubeMesh = new THREE.Mesh(boxGeometry, transparentMat);
+        scene.add(cubeMesh);
+
+        // Вершины (8 штук)
+        const vertexPositions = [
+            [-half, -half, -half], [ half, -half, -half], [ half,  half, -half], [-half,  half, -half], // передние
+            [-half, -half,  half], [ half, -half,  half], [ half,  half,  half], [-half,  half,  half]  // задние
+        ];
+        const vertexMeshes = [];
+        const vertexLabels = [];
+        const trigramNames = ['000', '001', '011', '010', '100', '101', '111', '110'];
+        // Примечание: порядок вершин boxGeometry может отличаться, но для наглядности присвоим метки по порядку.
+        // В Three.js BoxGeometry вершины идут в порядке: (x,y,z) = (-,-,-), (+,-,-), (+,+,-), (-,+,-), (-,-,+), (+,-,+), (+,+,+), (-,+,+)
+        // Это соответствует последовательности выше. Привяжем триграммы произвольно, но логично:
+        // 000 = (-,-,-), 001 = (+,-,-), 011 = (+,+,-), 010 = (-,+,-), 100 = (-,-,+), 101 = (+,-,+), 111 = (+,+,+), 110 = (-,+,+)
+        
+        const sphereGeo = new THREE.SphereGeometry(0.08, 16, 16);
+        const vertexMaterial = new THREE.MeshStandardMaterial({ color: 0xffdd44, roughness: 0.3 });
+        vertexPositions.forEach((pos, i) => {
+            const sphere = new THREE.Mesh(sphereGeo, vertexMaterial);
+            sphere.position.set(pos[0], pos[1], pos[2]);
+            scene.add(sphere);
+            vertexMeshes.push(sphere);
+            
+            // Метка (CSS2D) - изначально скрыта
+            const div = document.createElement('div');
+            div.textContent = trigramNames[i];
+            div.style.color = '#ffdd44';
+            div.style.fontSize = '14px';
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '1px 1px 2px black';
+            div.style.background = 'rgba(0,0,0,0.7)';
+            div.style.padding = '2px 6px';
+            div.style.borderRadius = '4px';
+            const label = new CSS2DObject(div);
+            label.position.copy(sphere.position);
+            label.visible = false;
+            scene.add(label);
+            vertexLabels.push(label);
+        });
+
+        // Центр куба (седьмая точка)
+        const centerGeo = new THREE.SphereGeometry(0.12, 32, 32);
+        const centerMat = new THREE.MeshStandardMaterial({ color: 0xff3333, roughness: 0.2, emissive: new THREE.Color(0x330000) });
+        const centerSphere = new THREE.Mesh(centerGeo, centerMat);
+        centerSphere.position.set(0, 0, 0);
+        scene.add(centerSphere);
+        
+        // Метка центра
+        const centerDiv = document.createElement('div');
+        centerDiv.textContent = '7';
+        centerDiv.style.color = '#ff6666';
+        centerDiv.style.fontWeight = 'bold';
+        centerDiv.style.fontSize = '16px';
+        const centerLabel = new CSS2DObject(centerDiv);
+        centerLabel.position.set(0, 0.15, 0);
+        centerLabel.visible = true;
+        scene.add(centerLabel);
+
+        // Оси (X, Y, Z) через центр к граням
+        const axisLength = half + 0.3;
+        const axisColors = [0xff4444, 0x44ff44, 0x4444ff]; // X, Y, Z
+        const axisDirections = [
+            [1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]
+        ];
+        const axisGroup = new THREE.Group();
+        axisDirections.forEach((dir, idx) => {
+            const color = axisColors[Math.floor(idx/2)];
+            const arrow = new THREE.ArrowHelper(
+                new THREE.Vector3(dir[0], dir[1], dir[2]),
+                new THREE.Vector3(0,0,0),
+                axisLength,
+                color,
+                0.15,
+                0.1
+            );
+            axisGroup.add(arrow);
+        });
+        scene.add(axisGroup);
+        
+        // Маленькие сферы на концах осей (6 направлений)
+        const dirPoints = [
+            [axisLength,0,0], [-axisLength,0,0], [0,axisLength,0], [0,-axisLength,0], [0,0,axisLength], [0,0,-axisLength]
+        ];
+        dirPoints.forEach(pos => {
+            const pt = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({color: 0xaaaaaa}));
+            pt.position.set(pos[0], pos[1], pos[2]);
+            axisGroup.add(pt);
+        });
+
+        // ---- СЕЧЕНИЕ (КВАДРАТ) ----
+        const sectionPlaneGroup = new THREE.Group();
+        sectionPlaneGroup.visible = false;
+        // Квадрат на плоскости XY, проходящий через середины ребер, перпендикулярно Z? 
+        // Сделаем квадрат, образованный пересечением куба плоскостью z=0 (перпендикулярной оси Z).
+        // Этот квадрат имеет вершины (-1,-1,0), (1,-1,0), (1,1,0), (-1,1,0) для куба размером 2.
+        const squareGeo = new THREE.BufferGeometry();
+        const squareVertices = new Float32Array([
+            -half, -half, 0,  half, -half, 0,  half,  half, 0,  -half,  half, 0
+        ]);
+        squareGeo.setAttribute('position', new THREE.BufferAttribute(squareVertices, 3));
+        squareGeo.setIndex([0,1,2, 0,2,3]);
+        const squareMesh = new THREE.Mesh(squareGeo, new THREE.MeshBasicMaterial({ color: 0x44ff44, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
+        const squareEdges = new THREE.EdgesGeometry(squareGeo);
+        const squareLine = new THREE.LineSegments(squareEdges, new THREE.LineBasicMaterial({ color: 0x44ff44, linewidth: 2 }));
+        sectionPlaneGroup.add(squareMesh);
+        sectionPlaneGroup.add(squareLine);
+        // Добавим метку "Новый квадрат"
+        const sqLabelDiv = document.createElement('div');
+        sqLabelDiv.textContent = 'Новый квадрат';
+        sqLabelDiv.style.color = '#44ff44';
+        const sqLabel = new CSS2DObject(sqLabelDiv);
+        sqLabel.position.set(0, half+0.3, 0);
+        sectionPlaneGroup.add(sqLabel);
+        scene.add(sectionPlaneGroup);
+
+        // ---- ПОДСВЕТКА ПРИ НАВЕДЕНИИ (не используется) ----
+
+        // ---- УПРАВЛЕНИЕ КНОПКАМИ ----
+        let axesVisible = true;
+        let verticesLabelled = false;
+
+        document.getElementById('btn-default').addEventListener('click', () => {
+            camera.position.set(4, 3.5, 5);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        });
+        
+        document.getElementById('btn-hexagon').addEventListener('click', () => {
+            // Вид вдоль диагонали (1,1,1) дает проекцию в виде правильного шестиугольника
+            const dist = 5;
+            const diag = new THREE.Vector3(1, 1, 1).normalize();
+            camera.position.copy(diag.clone().multiplyScalar(dist));
+            controls.target.set(0, 0, 0);
+            controls.update();
+        });
+        
+        document.getElementById('btn-section').addEventListener('click', () => {
+            sectionPlaneGroup.visible = !sectionPlaneGroup.visible;
+            document.getElementById('btn-section').classList.toggle('active', sectionPlaneGroup.visible);
+        });
+        
+        document.getElementById('btn-axes').addEventListener('click', () => {
+            axesVisible = !axesVisible;
+            axisGroup.visible = axesVisible;
+            centerSphere.visible = axesVisible;
+            centerLabel.visible = axesVisible;
+        });
+        
+        document.getElementById('btn-vertices').addEventListener('click', () => {
+            verticesLabelled = !verticesLabelled;
+            vertexLabels.forEach(l => l.visible = verticesLabelled);
+            document.getElementById('btn-vertices').classList.toggle('active', verticesLabelled);
+        });
+
+        // Освещение
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(1, 2, 1);
+        scene.add(dirLight);
+
+        // Анимация
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Небольшое вращение для динамики? Нет, оставим управление пользователю.
+            controls.update();
+            
+            // Рендер
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+
+        // Обработка ресайза
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        console.log('Визуализация готова. Вращайте куб мышью.');
+    </script>
+</body>
+</html>
