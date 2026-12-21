@@ -32,7 +32,7 @@
 | 9 | kub3 | [Открыть](https://marlin005.github.io/visualizations/kub3.html) |
 | 10 | quarks | [Открыть](https://marlin005.github.io/visualizations/quarks.html) |
 | 11 | rays | [Открыть](https://marlin005.github.io/visualizations/rays.html) |
-| 12 | transistor circuit | [Открыть](https://marlin005.github.io/visualizations/transistor%20circuit.html) |
+
 
 
 
