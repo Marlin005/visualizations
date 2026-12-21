@@ -1,0 +1,129 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Куб из шестиугольника + пентаграмма (рёбра куба выделены)</title>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #0a0a1a; font-family: sans-serif; }
+        canvas { background: #0a0a1a; border: 1px solid #333; }
+        #info {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            color: #888; font-size: 0.9rem; background: rgba(0,0,0,0.5);
+            padding: 4px 15px; border-radius: 20px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" width="700" height="700"></canvas>
+    <div id="info">Куб (рёбра от X к 0, 2, 4) + пентаграмма внутри шестиугольника</div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const cx = w/2, cy = h/2 - 20;
+        const radius = 200;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // ---- Вершины шестиугольника (0..5) ----
+        const pts = [];
+        for (let i = 0; i < 6; i++) {
+            const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
+            pts.push({ x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) });
+        }
+
+        // ---- Шестиугольник (контур) ----
+        ctx.strokeStyle = '#ffaa44';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        pts.forEach((p, i) => { i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); });
+        ctx.closePath();
+        ctx.stroke();
+
+        // ---- Центр шестиугольника (X) ----
+        const centerX = cx;
+        const centerY = cy;
+        ctx.fillStyle = '#ff44ff';
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 8, 0, 2*Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '18px sans-serif';
+        ctx.fillText('X', centerX + 15, centerY + 5);
+
+        // ---- РЁБРА КУБА (от X к 0, 2, 4) ----
+        // Делаем их яркими и жирными
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 4;
+        // К 0
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.lineTo(pts[0].x, pts[0].y);
+        ctx.stroke();
+        // К 2
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.lineTo(pts[2].x, pts[2].y);
+        ctx.stroke();
+        // К 4
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.lineTo(pts[4].x, pts[4].y);
+        ctx.stroke();
+
+        // ---- Линии пентаграммы (звезда) ----
+        // Порядок: 4 → 0 → 2 → 5 → 1 → 4
+        ctx.strokeStyle = '#ff44ff';
+        ctx.lineWidth = 2.5;
+        const order = [4, 0, 2, 5, 1, 4];
+        ctx.beginPath();
+        order.forEach((idx, i) => {
+            const p = pts[idx];
+            i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+
+        // ---- Вершины (точки) ----
+        ctx.fillStyle = '#ffaa44';
+        pts.forEach((p, i) => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 6, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '16px sans-serif';
+            ctx.fillText(i, p.x + 10, p.y - 10);
+            ctx.fillStyle = '#ffaa44';
+        });
+
+        // ---- Подсветка дна (4-3-2) ----
+        ctx.strokeStyle = '#ff6666';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(pts[4].x, pts[4].y);
+        ctx.lineTo(pts[3].x, pts[3].y);
+        ctx.lineTo(pts[2].x, pts[2].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff6666';
+        ctx.font = '16px sans-serif';
+        ctx.fillText('дно', (pts[4].x+pts[3].x+pts[2].x)/3 - 20, (pts[4].y+pts[3].y+pts[2].y)/3 + 10);
+
+        // ---- Подпись рёбер куба ----
+        ctx.fillStyle = '#00ff88';
+        ctx.font = '16px sans-serif';
+        ctx.fillText('рёбра куба', centerX + 20, centerY + 40);
+
+        // ---- Легенда ----
+        ctx.fillStyle = '#888';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('Шестиугольник — проекция куба', 20, 30);
+        ctx.fillStyle = '#ff44ff';
+        ctx.fillText('Пентаграмма', 20, 50);
+        ctx.fillStyle = '#00ff88';
+        ctx.fillText('Рёбра куба', 20, 70);
+    </script>
+</body>
+</html>
