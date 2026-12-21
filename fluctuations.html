@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Резонансные всплески и рождение реальных пар — 3D визуализация</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #0a0a14;
+    }
+    #info {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #ffffff;
+      background: rgba(0,0,0,0.7);
+      padding: 12px 20px;
+      border-radius: 8px;
+      pointer-events: none;
+      backdrop-filter: blur(5px);
+      border-left: 3px solid #ffaa00;
+      z-index: 10;
+    }
+    #info h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      font-weight: 400;
+      letter-spacing: 1px;
+    }
+    #info p {
+      margin: 5px 0 0;
+      font-size: 0.8rem;
+      opacity: 0.8;
+    }
+    .legend {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      background: rgba(20, 20, 30, 0.8);
+      padding: 10px 25px;
+      border-radius: 30px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.2);
+      z-index: 10;
+      color: #ccc;
+      font-size: 0.8rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .instruction {
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,0.5);
+      font-size: 0.8rem;
+      background: rgba(0,0,0,0.5);
+      padding: 5px 15px;
+      border-radius: 20px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    @media (max-width: 750px) {
+      .legend {
+        gap: 10px;
+        font-size: 0.7rem;
+      }
+      #info h1 {
+        font-size: 1.2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="info">
+    <h1>🌀 Резонансные всплески эфира</h1>
+    <p>Виртуальные частицы → реальная пара (при совпадении с тактом среды)</p>
+  </div>
+  <div class="legend">
+    <div class="legend-item"><span class="legend-color" style="background:#4da6ff;"></span> Виртуальный всплеск</div>
+    <div class="legend-item"><span class="legend-color" style="background:#ffaa00;"></span> Реальная пара (вихрь)</div>
+    <div class="legend-item"><span class="legend-color" style="background:#aa88ff;"></span> Резонансное окно</div>
+  </div>
+  <div class="instruction">🖱 Вращайте мышью | 📜 Скролл для зума | Наблюдайте за спонтанными всплесками</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.126.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.126.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- Сцена ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a14);
+    scene.fog = new THREE.Fog(0x0a0a14, 5, 18);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 30);
+    camera.position.set(4, 3, 8);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.8;
+    controls.zoomSpeed = 1.2;
+    controls.target.set(0, 0, 0);
+    controls.update();
+    controls.maxPolarAngle = Math.PI;
+    controls.minDistance = 3;
+    controls.maxDistance = 15;
+
+    // --- Освещение ---
+    scene.add(new THREE.AmbientLight(0x334466));
+    const dirLight = new THREE.DirectionalLight(0xffeedd, 0.8);
+    dirLight.position.set(1, 3, 2);
+    scene.add(dirLight);
+    const pointLight = new THREE.PointLight(0x4466aa, 0.6, 10);
+    pointLight.position.set(0, 1, 0);
+    scene.add(pointLight);
+
+    // --- Фоновая среда: частицы эфира ---
+    const etherParticlesGeo = new THREE.BufferGeometry();
+    const etherCount = 600;
+    const etherPositions = new Float32Array(etherCount * 3);
+    for (let i = 0; i < etherCount * 3; i += 3) {
+      etherPositions[i] = (Math.random() - 0.5) * 7;
+      etherPositions[i+1] = (Math.random() - 0.5) * 5;
+      etherPositions[i+2] = (Math.random() - 0.5) * 7;
+    }
+    etherParticlesGeo.setAttribute('position', new THREE.BufferAttribute(etherPositions, 3));
+    const etherParticlesMat = new THREE.PointsMaterial({
+      color: 0x6688aa,
+      size: 0.025,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.4
+    });
+    const etherPoints = new THREE.Points(etherParticlesGeo, etherParticlesMat);
+    scene.add(etherPoints);
+
+    // --- Опорная тактовая сфера (пульсирует) ---
+    const pulseSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.2, 48, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x4466aa,
+        transparent: true,
+        opacity: 0.08,
+        wireframe: false
+      })
+    );
+    scene.add(pulseSphere);
+    
+    // Кольца тактов
+    const rings = [];
+    for (let i = 0; i < 4; i++) {
+      const ringGeo = new THREE.TorusGeometry(1.2 + i * 0.5, 0.02, 16, 64);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x4466aa, transparent: true, opacity: 0.2 - i * 0.04 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0;
+      scene.add(ring);
+      rings.push({ mesh: ring, baseRadius: 1.2 + i * 0.5, opacity: 0.2 - i * 0.04 });
+    }
+
+    // --- Данные симуляции ---
+    const virtualParticles = []; // { mesh, age, maxAge, position, phase, frequency }
+    const realPairs = [];        // { mesh1, mesh2, center, age, radius, rotationSpeed, angle }
+    const resonanceWindows = []; // { mesh, age, maxAge, position }
+
+    // Материалы
+    const virtualMat = new THREE.MeshPhongMaterial({
+      color: 0x4da6ff,
+      emissive: new THREE.Color(0x004466),
+      transparent: true,
+      opacity: 0.9
+    });
+    const realPairMat = new THREE.MeshPhongMaterial({
+      color: 0xffaa00,
+      emissive: new THREE.Color(0x553300),
+      transparent: true,
+      opacity: 0.9
+    });
+    const windowMat = new THREE.MeshBasicMaterial({
+      color: 0xaa88ff,
+      transparent: true,
+      opacity: 0.5,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // --- Функции создания ---
+    function createVirtualParticle(position, phase) {
+      const geo = new THREE.SphereGeometry(0.06, 8, 8);
+      const mesh = new THREE.Mesh(geo, virtualMat.clone());
+      mesh.position.copy(position);
+      scene.add(mesh);
+      virtualParticles.push({
+        mesh,
+        age: 0,
+        maxAge: 0.8 + Math.random() * 0.6,
+        position: position.clone(),
+        phase: phase !== undefined ? phase : Math.random() * Math.PI * 2,
+        frequency: 0.8 + Math.random() * 1.2
+      });
+    }
+
+    function createResonanceWindow(position) {
+      const geo = new THREE.SphereGeometry(0.2, 16, 16);
+      const mesh = new THREE.Mesh(geo, windowMat.clone());
+      mesh.position.copy(position);
+      scene.add(mesh);
+      resonanceWindows.push({
+        mesh,
+        age: 0,
+        maxAge: 1.2,
+        position: position.clone()
+      });
+    }
+
+    function createRealPair(position1, position2) {
+      const center = new THREE.Vector3().addVectors(position1, position2).multiplyScalar(0.5);
+      const dir = new THREE.Vector3().subVectors(position2, position1);
+      const radius = dir.length() * 0.6;
+      const normal = dir.normalize();
+      
+      const geo1 = new THREE.SphereGeometry(0.08, 12, 12);
+      const geo2 = new THREE.SphereGeometry(0.08, 12, 12);
+      const mat1 = realPairMat.clone();
+      const mat2 = realPairMat.clone();
+      const mesh1 = new THREE.Mesh(geo1, mat1);
+      const mesh2 = new THREE.Mesh(geo2, mat2);
+      
+      mesh1.position.copy(position1);
+      mesh2.position.copy(position2);
+      scene.add(mesh1);
+      scene.add(mesh2);
+      
+      realPairs.push({
+        mesh1,
+        mesh2,
+        center: center.clone(),
+        age: 0,
+        radius,
+        normal,
+        rotationSpeed: 0.6 + Math.random() * 0.8,
+        angle: Math.atan2(dir.z, dir.x)
+      });
+      
+      // Эффект резонансного окна в центре
+      createResonanceWindow(center);
+    }
+
+    // --- Тактовая частота среды ---
+    let globalTime = 0;
+    const TACT_PERIOD = 1.8; // период такта в секундах
+
+    // --- Обновление ---
+    function update(deltaTime) {
+      globalTime += deltaTime;
+      const tactPhase = (globalTime % TACT_PERIOD) / TACT_PERIOD; // 0..1
+      
+      // Пульсация опорной сферы
+      const scale = 1 + Math.sin(globalTime * 3.5) * 0.1;
+      pulseSphere.scale.set(scale, scale, scale);
+      pulseSphere.material.opacity = 0.06 + Math.abs(Math.sin(globalTime * 3.5)) * 0.05;
+      
+      // Обновление колец тактов
+      rings.forEach((r, i) => {
+        r.mesh.scale.set(1 + Math.sin(globalTime * 2.5 + i) * 0.05, 1 + Math.sin(globalTime * 2.5 + i) * 0.05, 1);
+        r.mesh.material.opacity = r.opacity + Math.sin(globalTime * 2.5 + i) * 0.04;
+      });
+      
+      // Спонтанное рождение виртуальных частиц (всплесков)
+      if (Math.random() < 0.25) {
+        const pos = new THREE.Vector3(
+          (Math.random() - 0.5) * 4.5,
+          (Math.random() - 0.5) * 3.5,
+          (Math.random() - 0.5) * 4.5
+        );
+        const phase = Math.random() * Math.PI * 2;
+        createVirtualParticle(pos, phase);
+      }
+      
+      // Обновление виртуальных частиц
+      for (let i = virtualParticles.length - 1; i >= 0; i--) {
+        const vp = virtualParticles[i];
+        vp.age += deltaTime;
+        const lifeRatio = vp.age / vp.maxAge;
+        vp.mesh.material.opacity = 0.9 * (1 - lifeRatio);
+        vp.mesh.scale.setScalar(1 + lifeRatio * 0.5);
+        
+        if (vp.age >= vp.maxAge) {
+          scene.remove(vp.mesh);
+          vp.mesh.geometry.dispose();
+          vp.mesh.material.dispose();
+          virtualParticles.splice(i, 1);
+        }
+      }
+      
+      // Проверка: виртуальные частицы, близкие друг к другу и в фазе с тактом, образуют реальную пару
+      for (let i = 0; i < virtualParticles.length; i++) {
+        for (let j = i + 1; j < virtualParticles.length; j++) {
+          const a = virtualParticles[i];
+          const b = virtualParticles[j];
+          const dist = a.position.distanceTo(b.position);
+          if (dist < 0.8) {
+            // Проверяем, совпадают ли фазы и близок ли такт среды
+            const phaseDiff = Math.abs(a.phase - b.phase);
+            const phaseMatch = (phaseDiff < 0.7 || phaseDiff > Math.PI * 2 - 0.7);
+            const tactMatch = (Math.abs(tactPhase - 0.5) < 0.25); // в середине такта
+            
+            if (phaseMatch && tactMatch) {
+              // Создаём реальную пару
+              createRealPair(a.position, b.position);
+              // Удаляем исходные виртуальные частицы
+              scene.remove(a.mesh);
+              scene.remove(b.mesh);
+              a.mesh.geometry.dispose();
+              a.mesh.material.dispose();
+              b.mesh.geometry.dispose();
+              b.mesh.material.dispose();
+              virtualParticles.splice(j, 1);
+              virtualParticles.splice(i, 1);
+              break;
+            }
+          }
+        }
+      }
+      
+      // Обновление реальных пар (вихрей)
+      for (let i = realPairs.length - 1; i >= 0; i--) {
+        const rp = realPairs[i];
+        rp.age += deltaTime;
+        rp.angle += rp.rotationSpeed * deltaTime;
+        
+        const x = Math.cos(rp.angle) * rp.radius;
+        const z = Math.sin(rp.angle) * rp.radius;
+        
+        // Пара вращается вокруг общего центра
+        const offset = new THREE.Vector3(x, 0, z);
+        offset.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0),
+          rp.normal
+        ));
+        
+        rp.mesh1.position.copy(rp.center).add(offset);
+        rp.mesh2.position.copy(rp.center).add(offset.clone().negate());
+        
+        // Со временем пара затухает (но живёт дольше, чем виртуальные)
+        const lifeRatio = Math.min(rp.age / 8.0, 1.0);
+        rp.mesh1.material.opacity = 0.9 * (1 - lifeRatio);
+        rp.mesh2.material.opacity = 0.9 * (1 - lifeRatio);
+        rp.mesh1.scale.setScalar(1 + lifeRatio * 0.3);
+        rp.mesh2.scale.setScalar(1 + lifeRatio * 0.3);
+        
+        if (rp.age > 8.0) {
+          scene.remove(rp.mesh1);
+          scene.remove(rp.mesh2);
+          rp.mesh1.geometry.dispose();
+          rp.mesh1.material.dispose();
+          rp.mesh2.geometry.dispose();
+          rp.mesh2.material.dispose();
+          realPairs.splice(i, 1);
+        }
+      }
+      
+      // Обновление резонансных окон
+      for (let i = resonanceWindows.length - 1; i >= 0; i--) {
+        const rw = resonanceWindows[i];
+        rw.age += deltaTime;
+        rw.mesh.scale.setScalar(1 + rw.age * 0.4);
+        rw.mesh.material.opacity = 0.5 * (1 - rw.age / rw.maxAge);
+        if (rw.age >= rw.maxAge) {
+          scene.remove(rw.mesh);
+          rw.mesh.geometry.dispose();
+          rw.mesh.material.dispose();
+          resonanceWindows.splice(i, 1);
+        }
+      }
+    }
+
+    // --- Начальные частицы для демонстрации ---
+    setTimeout(() => {
+      createVirtualParticle(new THREE.Vector3(-0.8, 0.3, 0.5), 0.4);
+      createVirtualParticle(new THREE.Vector3(-0.5, 0.1, 0.6), 0.5);
+    }, 500);
+    setTimeout(() => {
+      createVirtualParticle(new THREE.Vector3(1.0, -0.2, -0.7), 1.2);
+      createVirtualParticle(new THREE.Vector3(0.7, -0.1, -0.8), 1.3);
+    }, 1500);
+
+    // --- Анимация ---
+    const clock = new THREE.Clock();
+    function animate() {
+      const delta = clock.getDelta();
+      update(delta);
+      etherPoints.rotation.y += 0.01 * delta;
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
