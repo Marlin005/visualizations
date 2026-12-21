@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Узелковое письмо и Ицзин — таблица параметров узла</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            background: #f0ebdf;
+            font-family: 'Segoe UI', 'Noto Sans', system-ui, sans-serif;
+            padding: 30px 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: #fffcf5;
+            border-radius: 48px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.1);
+            padding: 30px 25px;
+        }
+        h1, h2 {
+            color: #3e2c1c;
+            text-align: center;
+            margin-top: 0;
+        }
+        .flex-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        .card {
+            flex: 1;
+            min-width: 280px;
+            background: #fef9ed;
+            border-radius: 32px;
+            border: 1px solid #e2d4bb;
+            padding: 20px;
+        }
+        .param-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .param-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px dashed #e2d0aa;
+            padding-bottom: 8px;
+        }
+        .param-name {
+            font-weight: 600;
+            width: 55%;
+            font-size: 0.9rem;
+        }
+        .binary-switch {
+            display: flex;
+            gap: 8px;
+            background: #e8e0ce;
+            border-radius: 60px;
+            padding: 3px;
+        }
+        .binary-switch button {
+            border: none;
+            background: transparent;
+            font-size: 1rem;
+            font-weight: bold;
+            padding: 4px 12px;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #5a4a32;
+        }
+        .binary-switch button.active {
+            background: #9b7e54;
+            color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .hexagram-display {
+            text-align: center;
+            background: #e8e0ce;
+            border-radius: 28px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .hexagram-lines {
+            font-size: 2rem;
+            letter-spacing: 8px;
+            font-family: monospace;
+        }
+        .bin-code {
+            font-family: monospace;
+            font-size: 1.2rem;
+            background: #2e241a;
+            color: #f2e5c6;
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 40px;
+        }
+        input {
+            background: #fff9ef;
+            border: 2px solid #ddd0b0;
+            padding: 8px 12px;
+            border-radius: 60px;
+            font-size: 1rem;
+            width: 80px;
+            text-align: center;
+        }
+        button {
+            background: #d9caa5;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 60px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .glyph {
+            font-size: 2rem;
+            font-family: monospace;
+        }
+        .note {
+            font-size: 0.75rem;
+            color: #8b784e;
+            margin-top: 15px;
+            text-align: center;
+        }
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #aa9b78;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🧶 УЗЕЛКОВОЕ ПИСЬМО ⟷ ИЦЗИН</h1>
+    <div style="text-align: center; margin-bottom: 20px;">6 параметров узла = 6 бит = 64 гексаграммы</div>
+
+    <div class="flex-row">
+        <div class="card">
+            <h2>📿 Параметры узла</h2>
+            <div class="param-list" id="paramList"></div>
+            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
+                <button id="randomBtn">🎲 Случайный узел</button>
+                <button id="resetBtn">🔄 Сбросить (все 0)</button>
+            </div>
+        </div>
+        <div class="card">
+            <h2>⚙️ Гексаграмма</h2>
+            <div id="hexagramInfo" class="hexagram-display">
+                <div style="font-size: 1.2rem;">Номер: <strong id="hexNumber">1</strong></div>
+                <div style="font-size: 1rem;">Название: <span id="hexName">Цянь (Творчество)</span></div>
+                <div class="hexagram-lines" id="hexLines">⚊⚊⚊⚊⚊⚊</div>
+                <div class="bin-code" id="binCode">111111</div>
+            </div>
+            <div style="margin-top: 20px; text-align: center;">
+                <label>🔢 Ввести номер гексаграммы (1–64): </label>
+                <input type="number" id="hexInput" min="1" max="64" value="1">
+                <button id="applyHexBtn">Применить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 10px;">
+        <h2>✍️ Визуализация «Черт и Резов» (линии Ицзина)</h2>
+        <div style="display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;">
+            <div><span style="font-size: 2rem;">⚊</span> — ян (1) / сплошная черта</div>
+            <div><span style="font-size: 2rem;">⚋</span> — инь (0) / прерванная черта</div>
+        </div>
+        <div id="linesVisual" style="font-size: 2rem; text-align: center; margin: 20px 0; letter-spacing: 12px;"></div>
+        <div class="note">Каждый узел кодирует 6 бит. Форма узла, цвет, направление, размер, расстояние, плетение — соответствуют этим линиям.</div>
+    </div>
+
+    <footer>⚡ Узел — многомерный байт. Связь с Ицзином через двоичный код. Настройте параметры и наблюдайте гексаграмму.</footer>
+</div>
+
+<script>
+    // Параметры узла (6 штук)
+    const paramNames = [
+        "Направление завязывания (по часовой стрелке = 1, против = 0)",
+        "Цвет нити (светлый = 1, тёмный = 0)",
+        "Форма узла (сложный = 1, простой = 0)",
+        "Размер узла (большой = 1, малый = 0)",
+        "Расстояние до следующего узла (длинное = 1, короткое = 0)",
+        "Тип плетения (объёмный = 1, плоский = 0)"
+    ];
+
+    // Биты: индекс 0 — старший бит (верхняя черта), индекс 5 — младший (нижняя)
+    let bits = [0, 0, 0, 0, 0, 0];
+
+    // Названия гексаграмм (последовательность Вэнь-вана, 1–64)
+    const hexagramNames = {
+        1:"Цянь (Творчество)",2:"Кунь (Исполнение)",3:"Чжунь (Начальная трудность)",4:"Мэн (Неведение)",
+        5:"Сюй (Необходимость ждать)",6:"Сун (Распря)",7:"Ши (Войско)",8:"Би (Приближение)",
+        9:"Сяо Чу (Малая мощь)",10:"Ли (Попрание)",11:"Тай (Мир)",12:"Пи (Застой)",
+        13:"Тун Жэнь (Общность с людьми)",14:"Да Ю (Великое обладание)",15:"Цянь (Скромность)",
+        16:"Юй (Энтузиазм)",17:"Суй (Следование)",18:"Гу (Разрушение)",19:"Линь (Приближение)",
+        20:"Гуань (Наблюдение)",21:"Ши Хэ (Стиснутые зубы)",22:"Би (Украшенность)",23:"Бо (Разорение)",
+        24:"Фу (Возвращение)",25:"У Ван (Беспорочность)",26:"Да Чу (Великая мощь)",27:"И (Питание)",
+        28:"Да Го (Чрезмерное)",29:"Кань (Погружение)",30:"Ли (Сияние)",31:"Сянь (Взаимодействие)",
+        32:"Хэн (Постоянство)",33:"Дунь (Бегство)",34:"Да Чжуан (Великая мощь)",35:"Цзинь (Восход)",
+        36:"Мин И (Помрачение)",37:"Цзя Жэнь (Семья)",38:"Куй (Противостояние)",39:"Цзянь (Трудность)",
+        40:"Се (Освобождение)",41:"Сунь (Уменьшение)",42:"И (Прирост)",43:"Гуай (Прорыв)",
+        44:"Гоу (Совокупление)",45:"Цуй (Собирание)",46:"Шэн (Подъём)",47:"Кунь (Истощение)",
+        48:"Цзин (Колодец)",49:"Гэ (Реформа)",50:"Дин (Жертвенник)",51:"Чжэнь (Возбуждение)",
+        52:"Гэнь (Пребывание)",53:"Цзянь (Постепенность)",54:"Гуй Мэй (Невеста)",55:"Фэн (Полнота)",
+        56:"Люй (Странствие)",57:"Сюнь (Проникновение)",58:"Дуй (Радость)",59:"Хуань (Раздробление)",
+        60:"Цзе (Ограничение)",61:"Чжун Фу (Искренность)",62:"Сяо Го (Малая чрезмерность)",63:"Цзи Цзи (Уже конец)",
+        64:"Вэй Цзи (Ещё не конец)"
+    };
+
+    // Отрисовка панели параметров
+    function renderParams() {
+        const container = document.getElementById('paramList');
+        container.innerHTML = '';
+        for (let i = 0; i < paramNames.length; i++) {
+            const div = document.createElement('div');
+            div.className = 'param-item';
+            div.innerHTML = `
+                <span class="param-name">${paramNames[i]}</span>
+                <div class="binary-switch">
+                    <button data-param="${i}" data-val="0" class="${bits[i] === 0 ? 'active' : ''}">0 (инь)</button>
+                    <button data-param="${i}" data-val="1" class="${bits[i] === 1 ? 'active' : ''}">1 (ян)</button>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+        // слушатели для кнопок
+        document.querySelectorAll('.binary-switch button').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const paramIdx = parseInt(btn.dataset.param);
+                const val = parseInt(btn.dataset.val);
+                bits[paramIdx] = val;
+                renderParams();          // перерисовать
+                updateHexagramFromBits();
+            });
+        });
+    }
+
+    // Из битов в номер гексаграммы (1..64)
+    function bitsToNumber(bitsArr) {
+        let num = 0;
+        for (let i = 0; i < 6; i++) {
+            num = num * 2 + bitsArr[i];
+        }
+        return num + 1;
+    }
+
+    // Установить биты по номеру гексаграммы
+    function setBitsFromNumber(num) {
+        let n = num - 1;
+        let newBits = [];
+        for (let i = 0; i < 6; i++) {
+            // старший бит — первый в массиве
+            let bit = (n >> (5 - i)) & 1;
+            newBits.push(bit);
+        }
+        bits = newBits;
+        renderParams();
+        updateHexagramFromBits();
+    }
+
+    // Обновить отображение гексаграммы и линий
+    function updateHexagramFromBits() {
+        const num = bitsToNumber(bits);
+        const name = hexagramNames[num] || "Гексаграмма " + num;
+        document.getElementById('hexNumber').innerText = num;
+        document.getElementById('hexName').innerText = name;
+        let linesHtml = '';
+        let binStr = '';
+        for (let i = 0; i < 6; i++) {
+            const bit = bits[i];
+            binStr += bit;
+            linesHtml += (bit === 1 ? '⚊' : '⚋');
+        }
+        document.getElementById('hexLines').innerHTML = linesHtml;
+        document.getElementById('binCode').innerHTML = binStr;
+        document.getElementById('linesVisual').innerHTML = linesHtml.split('').join(' ');
+    }
+
+    function randomBits() {
+        for (let i = 0; i < 6; i++) {
+            bits[i] = Math.random() < 0.5 ? 0 : 1;
+        }
+        renderParams();
+        updateHexagramFromBits();
+    }
+
+    function resetBits() {
+        bits = [0,0,0,0,0,0];
+        renderParams();
+        updateHexagramFromBits();
+    }
+
+    // инициализация
+    renderParams();
+    updateHexagramFromBits();
+
+    document.getElementById('randomBtn').addEventListener('click', randomBits);
+    document.getElementById('resetBtn').addEventListener('click', resetBits);
+    document.getElementById('applyHexBtn').addEventListener('click', () => {
+        let val = parseInt(document.getElementById('hexInput').value);
+        if (isNaN(val)) val = 1;
+        if (val < 1) val = 1;
+        if (val > 64) val = 64;
+        document.getElementById('hexInput').value = val;
+        setBitsFromNumber(val);
+    });
+</script>
+</body>
+</html>
