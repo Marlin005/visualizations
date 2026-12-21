@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Простой генератор на транзисторе (чистая схема)</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #1a1f2e;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border: 1px solid #333;
+            border-radius: 8px;
+            background: #fff;
+            max-width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const W = 950, H = 600;
+        canvas.width = W;
+        canvas.height = H;
+
+        let time = 0;
+
+        // ---------- КООРДИНАТЫ ----------
+        const batt = { x: 40, y: 140, w: 45, h: 70 };
+        const transistor = { x: 250, y: 200, r: 24 };
+        const coil = { x: 560, y: 150, w: 90, h: 100 };
+        const cap = { x: 580, y: 360, size: 22 };
+        const resistor1 = { x: 100, y: 150, w: 80, h: 20 };
+        const resistor2 = { x: 100, y: 310, w: 80, h: 20 };
+        const output = { x: 750, y: 240 };
+
+        // ---------- ФУНКЦИИ ОТРИСОВКИ ----------
+        function drawBattery(x, y, w, h) {
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+            ctx.stroke();
+            // + полюс
+            ctx.beginPath();
+            ctx.moveTo(x + w/2, y - 14);
+            ctx.lineTo(x + w/2, y + 14);
+            ctx.stroke();
+            // - полюс
+            ctx.beginPath();
+            ctx.moveTo(x + w/2 - 16, y + h + 14);
+            ctx.lineTo(x + w/2 + 16, y + h + 14);
+            ctx.stroke();
+
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 14px Segoe UI';
+            // Подписи размещены под батареей, чтобы не выходить за край
+            ctx.fillText('Питание +V', x - 25, y + h + 50);
+            ctx.fillText('Общий −', x + 15, y + h + 70);
+        }
+
+        function drawResistor(x, y, w, h, label) {
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + w * 0.12, y);
+            for (let i = 0; i < 4; i++) {
+                const sign = (i % 2 === 0) ? -1 : 1;
+                ctx.lineTo(x + w * (0.18 + i * 0.16), y + sign * h * 0.6);
+            }
+            ctx.lineTo(x + w, y);
+            ctx.stroke();
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 13px Segoe UI';
+            ctx.fillText(label, x - 30, y - 15);
+        }
+
+        function drawCapacitor(x, y, size) {
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x, y - size);
+            ctx.lineTo(x, y - size * 0.3);
+            ctx.moveTo(x, y + size);
+            ctx.lineTo(x, y + size * 0.3);
+            ctx.stroke();
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 13px Segoe UI';
+            ctx.fillText('C (конденсатор)', x - 55, y - size * 1.3);
+        }
+
+        function drawTransistor(x, y, r) {
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x - r - 25, y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x, y - r - 30); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x, y + r); ctx.lineTo(x, y + r + 25); ctx.stroke();
+
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 13px Segoe UI';
+            ctx.fillText('База', x - r - 65, y - 8);
+            ctx.fillText('Коллектор', x + 10, y - r - 36);
+            ctx.fillText('Эмиттер', x + 10, y + r + 30);
+            ctx.fillText('(транзистор)', x + 15, y + r + 60);
+        }
+
+        function drawCoil(x, y, w, h) {
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            const turns = 8;
+            for (let i = 0; i < turns; i++) {
+                const sy = y + (i / (turns - 1)) * h;
+                ctx.beginPath();
+                ctx.ellipse(x, sy, w/2, 9, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 13px Segoe UI';
+            ctx.fillText('L (катушка индуктивности)', x - 80, y - 20);
+        }
+
+        function drawConnection(x1, y1, x2, y2) {
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            const midX = (x1 + x2) / 2;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(midX, y1);
+            ctx.lineTo(midX, y2);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+
+        function drawSignalWave(startX, startY, endX, endY, progress) {
+            const dx = endX - startX;
+            const dy = endY - startY;
+            const len = Math.sqrt(dx*dx + dy*dy);
+            if (len < 1) return;
+            const freq = 5;
+            const amp = 8;
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            for (let i = 0; i <= len; i += 3) {
+                const t = i / len;
+                const x = startX + dx * t;
+                const y = startY + dy * t + Math.sin(t * freq * Math.PI * 2 + time * 0.15) * amp * Math.min(1, progress * 2);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function animate() {
+            time++;
+            ctx.clearRect(0, 0, W, H);
+
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 20px Segoe UI';
+            ctx.fillText('Простой LC-генератор на транзисторе', W/2 - 220, 35);
+
+            // Соединения
+            drawConnection(batt.x + batt.w, batt.y + batt.h/2, transistor.x, transistor.y - transistor.r - 30);
+            drawConnection(transistor.x, transistor.y - transistor.r - 30, resistor1.x + resistor1.w, resistor1.y);
+            drawConnection(resistor1.x, resistor1.y, batt.x + batt.w/2, batt.y);
+            drawConnection(transistor.x, transistor.y + transistor.r + 25, resistor2.x + resistor2.w, resistor2.y);
+            drawConnection(resistor2.x, resistor2.y, batt.x + batt.w/2, batt.y + batt.h);
+            drawConnection(transistor.x - transistor.r - 25, transistor.y, coil.x - coil.w/2, coil.y + coil.h/2);
+            drawConnection(coil.x + coil.w/2, coil.y + coil.h/2, output.x, output.y);
+
+            // Компоненты
+            drawBattery(batt.x, batt.y, batt.w, batt.h);
+            drawResistor(resistor1.x, resistor1.y, resistor1.w, resistor1.h, 'R1');
+            drawResistor(resistor2.x, resistor2.y, resistor2.w, resistor2.h, 'R2');
+            drawTransistor(transistor.x, transistor.y, transistor.r);
+            drawCoil(coil.x, coil.y, coil.w, coil.h);
+            drawCapacitor(cap.x, cap.y, cap.size);
+
+            // Линия от катушки к конденсатору
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(coil.x - coil.w/2, coil.y + coil.h);
+            ctx.lineTo(cap.x, cap.y - cap.size);
+            ctx.stroke();
+
+            const prog = (Math.sin(time * 0.03) + 1) / 2;
+            drawSignalWave(coil.x + coil.w/2, coil.y + coil.h/2, output.x, output.y, prog);
+
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 13px Segoe UI';
+            ctx.fillText('Выход (синусоида)', output.x - 70, output.y - 20);
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
