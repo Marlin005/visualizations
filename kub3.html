@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Куб, звезда и переворот – частотная модель</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: #fff;
+            background: rgba(0,0,0,0.6);
+            padding: 12px 20px;
+            border-radius: 8px;
+            pointer-events: none;
+            font-size: 14px;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        #info span {
+            display: inline-block;
+            margin: 0 8px;
+            font-weight: bold;
+        }
+        .badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #fff;
+            background: rgba(0,0,0,0.5);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            backdrop-filter: blur(2px);
+            border: 1px solid rgba(255,255,255,0.1);
+            pointer-events: none;
+        }
+        .badge i {
+            font-style: normal;
+            color: #ffd700;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <span style="color:#ffaa00;">● 6 – Отец (Солнце)</span>
+        <span style="color:#00ccff;">● 7 – Сын (Переворот)</span>
+        <span style="color:#ff66aa;">● 8 – Дух (Исида, трон)</span>
+    </div>
+    <div class="badge">♾️ <i>переворот</i> каждые 4 с</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- Настройки сцены ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a1a);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(5, 3, 7);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- Управление ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.target.set(0, 0, 0);
+        controls.update();
+
+        // --- Освещение ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(2, 5, 3);
+        scene.add(dirLight);
+
+        const backLight = new THREE.DirectionalLight(0x4466ff, 0.6);
+        backLight.position.set(-3, -1, -4);
+        scene.add(backLight);
+
+        const rimLight = new THREE.DirectionalLight(0xffaa66, 0.4);
+        rimLight.position.set(-2, 4, -3);
+        scene.add(rimLight);
+
+        // --- Вспомогательная сетка ---
+        const gridHelper = new THREE.GridHelper(10, 20, 0x335588, 0x224466);
+        gridHelper.position.y = -2.0;
+        scene.add(gridHelper);
+
+        // --- Центральная точка ---
+        // (пусть будет просто небольшая сфера)
+        const centerSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(0.05, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        scene.add(centerSphere);
+
+        // --- Куб ---
+        const cubeSize = 2.0;
+        const cubeGeo = new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize);
+        // Полупрозрачные грани
+        const cubeMat = new THREE.MeshPhysicalMaterial({
+            color: 0x223366,
+            transparent: true,
+            opacity: 0.15,
+            roughness: 0.3,
+            metalness: 0.1,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+        const cubeMesh = new THREE.Mesh(cubeGeo, cubeMat);
+        cubeMesh.castShadow = true;
+        cubeMesh.receiveShadow = true;
+        scene.add(cubeMesh);
+
+        // Рёбра куба (яркие линии)
+        const edges = new THREE.EdgesGeometry(cubeGeo);
+        const edgeMat = new THREE.LineBasicMaterial({ color: 0x88ccff, linewidth: 1 });
+        const edgeLine = new THREE.LineSegments(edges, edgeMat);
+        cubeMesh.add(edgeLine);
+
+        // --- Вершины куба (8 точек) ---
+        const verticesPos = [
+            [ 1, 1, 1], [ 1, 1,-1], [ 1,-1, 1], [ 1,-1,-1],
+            [-1, 1, 1], [-1, 1,-1], [-1,-1, 1], [-1,-1,-1]
+        ];
+        // Цвета: от красного (0) к синему (7)
+        const colors = [
+            0xff3333, 0xff8833, 0xffcc33, 0x88ff33,
+            0x33ff88, 0x33ccff, 0x3388ff, 0x3333ff
+        ];
+        const vertexSpheres = [];
+        verticesPos.forEach((pos, i) => {
+            const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.12, 16, 16),
+                new THREE.MeshStandardMaterial({
+                    color: colors[i],
+                    emissive: colors[i],
+                    emissiveIntensity: 0.4,
+                    roughness: 0.2,
+                    metalness: 0.1
+                })
+            );
+            sphere.position.set(pos[0], pos[1], pos[2]);
+            // Сохраним исходные координаты для анимации
+            sphere.userData = { origPos: new THREE.Vector3(pos[0], pos[1], pos[2]) };
+            cubeMesh.add(sphere);
+            vertexSpheres.push(sphere);
+        });
+
+        // --- 8-конечная звезда (октаграмма) как проекция вершин ---
+        // Два квадрата, повёрнутых на 45°, в плоскости XY, на расстоянии 1.4 от центра
+        const starGroup = new THREE.Group();
+        const starRadius = 1.4;
+        // Первый квадрат (повёрнут на 0°)
+        const pts1 = [
+            [ starRadius,  starRadius, 0],
+            [-starRadius,  starRadius, 0],
+            [-starRadius, -starRadius, 0],
+            [ starRadius, -starRadius, 0]
+        ];
+        // Второй квадрат (повёрнут на 45°)
+        const angle45 = Math.PI / 4;
+        const pts2 = pts1.map(p => {
+            const x = p[0]*Math.cos(angle45) - p[1]*Math.sin(angle45);
+            const y = p[0]*Math.sin(angle45) + p[1]*Math.cos(angle45);
+            return [x, y, 0];
+        });
+
+        // Функция создания линии из точек
+        function createStarLine(points, color, closed = true) {
+            const pts = points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+            if (closed) pts.push(pts[0].clone());
+            const geo = new THREE.BufferGeometry().setFromPoints(pts);
+            const mat = new THREE.LineBasicMaterial({ color, linewidth: 1 });
+            return new THREE.Line(geo, mat);
+        }
+
+        const starColor1 = 0xff66aa; // цвет Исиды
+        const starColor2 = 0xaa66ff;
+        const line1 = createStarLine(pts1, starColor1, true);
+        const line2 = createStarLine(pts2, starColor2, true);
+
+        // Линии, соединяющие вершины квадратов (чтобы получилась звезда)
+        // Соединим вершины в порядке: 0-2, 1-3 и т.д. (перекрест)
+        function createCrossLines(ptsA, ptsB, color) {
+            const points = [];
+            for (let i = 0; i < 4; i++) {
+                const j = (i + 2) % 4;
+                points.push(new THREE.Vector3(ptsA[i][0], ptsA[i][1], ptsA[i][2]));
+                points.push(new THREE.Vector3(ptsB[j][0], ptsB[j][1], ptsB[j][2]));
+            }
+            const geo = new THREE.BufferGeometry().setFromPoints(points);
+            const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.4 });
+            return new THREE.LineSegments(geo, mat);
+        }
+
+        const cross = createCrossLines(pts1, pts2, 0xcc88ff);
+        // Добавим также линии между вершинами одного квадрата и другого (диагонали)
+        // для объема
+
+        // Соберем звезду в группу
+        starGroup.add(line1);
+        starGroup.add(line2);
+        starGroup.add(cross);
+
+        // Добавим небольшие сферы на вершинах звезды (для красоты)
+        const allStarPoints = [...pts1, ...pts2];
+        allStarPoints.forEach(p => {
+            const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.06, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            sphere.position.set(p[0], p[1], p[2]);
+            starGroup.add(sphere);
+        });
+
+        // Поместим звезду в сцену (отдельно от куба, чтобы вращалась независимо)
+        scene.add(starGroup);
+
+        // --- Связь: линии от вершин куба к вершинам звезды ---
+        // (показываем, что звезда – это проекция вершин)
+        const connectionGroup = new THREE.Group();
+        const connMat = new THREE.LineBasicMaterial({ color: 0x446688, transparent: true, opacity: 0.25 });
+        verticesPos.forEach((v, i) => {
+            // Найдем ближайшую точку звезды (по углу) – для простоты соединим с соответствующей вершиной звезды
+            // Берем точку из pts1 или pts2 по индексу (с учетом поворота)
+            // Сделаем просто: соединим с точкой из pts1 (первый квадрат) и pts2
+            const idx = i % 4;
+            const p1 = pts1[idx];
+            const p2 = pts2[idx];
+            // Создаем линии от вершины куба к этим точкам
+            const vPos = new THREE.Vector3(v[0], v[1], v[2]);
+            const p1v = new THREE.Vector3(p1[0], p1[1], p1[2]);
+            const p2v = new THREE.Vector3(p2[0], p2[1], p2[2]);
+            const line1 = new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints([vPos, p1v]),
+                connMat
+            );
+            const line2 = new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints([vPos, p2v]),
+                connMat
+            );
+            connectionGroup.add(line1);
+            connectionGroup.add(line2);
+        });
+        scene.add(connectionGroup);
+
+        // --- Надписи 6, 7, 8 с помощью CSS2DRenderer ---
+        function createLabel(text, pos, color = '#ffffff', size = '24px') {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = size;
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '0 0 20px rgba(0,0,0,0.8), 0 0 10px rgba(0,0,0,0.5)';
+            const label = new CSS2DObject(div);
+            label.position.copy(pos);
+            return label;
+        }
+
+        // Разместим надписи в характерных местах
+        const label6 = createLabel('6', new THREE.Vector3(1.8, 1.8, 0), '#ffaa00', '28px');
+        const label7 = createLabel('7', new THREE.Vector3(-1.8, -1.8, 0), '#00ccff', '28px');
+        const label8 = createLabel('8', new THREE.Vector3(0, 0, 2.4), '#ff66aa', '28px');
+        scene.add(label6);
+        scene.add(label7);
+        scene.add(label8);
+
+        // Также добавим надпись "Исида" рядом с звездой
+        const isisDiv = document.createElement('div');
+        isisDiv.textContent = '⭐ Исида (8)';
+        isisDiv.style.color = '#ff88cc';
+        isisDiv.style.fontSize = '16px';
+        isisDiv.style.fontWeight = 'bold';
+        isisDiv.style.textShadow = '0 0 20px rgba(0,0,0,0.9)';
+        const isisLabel = new CSS2DObject(isisDiv);
+        isisLabel.position.set(0, 1.9, 1.9);
+        scene.add(isisLabel);
+
+        // --- Анимация ---
+        let time = 0;
+        let flipCounter = 0;
+        let flipProgress = 0; // 0..1
+        let isFlipping = false;
+        let flipStartAngle = 0;
+        let flipTargetAngle = 0;
+        const flipDuration = 2.0; // секунды
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            time += 0.01;
+
+            // Автоматический переворот каждые 4 секунды
+            if (!isFlipping && Math.floor(time / 4) > flipCounter) {
+                flipCounter = Math.floor(time / 4);
+                // Начинаем переворот
+                isFlipping = true;
+                flipProgress = 0;
+                // Текущий угол куба
+                const currentAngle = cubeMesh.rotation.y;
+                flipStartAngle = currentAngle;
+                flipTargetAngle = currentAngle + Math.PI; // переворот на 180°
+            }
+
+            if (isFlipping) {
+                flipProgress += 0.015; // скорость
+                if (flipProgress >= 1) {
+                    flipProgress = 1;
+                    isFlipping = false;
+                    // Фиксируем конечный угол, чтобы не накапливать ошибку
+                    cubeMesh.rotation.y = flipTargetAngle;
+                } else {
+                    // Плавное изменение угла (ease-in-out)
+                    const t = flipProgress;
+                    const ease = t < 0.5 ? 2*t*t : -1 + (4 - 2*t)*t; // smoothstep
+                    const angle = flipStartAngle + (flipTargetAngle - flipStartAngle) * ease;
+                    cubeMesh.rotation.y = angle;
+                }
+            } else {
+                // Если не переворачивается, медленно вращаем куб для красоты
+                // (но не слишком, чтобы переворот был заметен)
+                // Можно оставить без вращения, чтобы переворот был основным
+                // Но добавим небольшое вращение звезды
+            }
+
+            // Вращение звезды: она вращается вокруг оси Z, чтобы показать связь с кубом
+            // При перевороте звезда немного смещается по оси Y, чтобы показать удержание
+            const starRotSpeed = 0.3;
+            starGroup.rotation.z += 0.005;
+            // При перевороте звезда слегка опускается/поднимается (символизирует удержание)
+            const yOffset = isFlipping ? Math.sin(flipProgress * Math.PI) * 0.3 : 0;
+            starGroup.position.y = yOffset;
+
+            // Полутона: изменение цветов вершин в зависимости от времени
+            vertexSpheres.forEach((sphere, i) => {
+                const hue = (i / 8 + time * 0.02) % 1;
+                const color = new THREE.Color().setHSL(hue, 0.9, 0.6);
+                sphere.material.color.set(color);
+                sphere.material.emissive.set(color);
+            });
+
+            // Обновление контроллов
+            controls.update();
+
+            // Рендеринг
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        animate();
+
+        // --- Обработка изменения размера окна ---
+        window.addEventListener('resize', () => {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            labelRenderer.setSize(w, h);
+        });
+
+        // Подсказка
+        console.log('3D визуализация куба и 8-конечной звезды Исиды. Переворот каждые 4 секунды.');
+    </script>
+</body>
+</html>
